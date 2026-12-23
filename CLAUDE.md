@@ -64,6 +64,10 @@ Keep dataset ids (`R001`, `D0001`, ...) unchanged: the judges' tests use them.
 - Every service function takes `userId` explicitly and every query filters by it; another user's row is a
   404 (DECISIONS.md D11). Routes get the id from `userIdOf(req)` behind `requireUser`.
 - Services throw `HttpError` for expected failures and never touch `res`; `errorHandler` formats them.
+- "May this user eat this dish?" is answered only by `dishViolations()` in
+  `apps/api/src/guardrails/eligibility.ts`, everywhere (search, menu, cart, checkout). Never re-implement it.
+- Free text and filters may only tighten the profile, never loosen it (DECISIONS.md D16).
+- Code that depends on the time takes `now: Date` as a parameter; only `config.ts` reads the real clock.
 - HTTP tests use `startTestApp()` from `apps/api/src/test/harness.ts` (in-memory PGlite, never Neon).
 - `apps/web` uses Next.js 16; read `apps/web/AGENTS.md` and the bundled docs it points to before writing
   Next.js code, because APIs differ from older versions.

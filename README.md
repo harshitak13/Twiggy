@@ -62,5 +62,7 @@ centre of the chosen city. An unknown city or allergen returns `400` with the va
 | `GET`, `PUT /api/profile` | Bearer | diet, allergens, budget, city, address |
 | `POST`, `GET /api/tokens`, `DELETE /api/tokens/:id` | Bearer | create (plaintext shown once), list, revoke API tokens |
 | `GET /api/orders/:id` | Bearer | one of your orders |
+| `GET /api/restaurants?query=&cuisine=&veg_only=&max_price=&min_rating=&max_eta_minutes=&spice_min=&spice_max=&open_now=&city=&limit=&offset=` | Bearer | search; your diet and allergens are always applied |
+| `GET /api/restaurants/:id/menu?query=&max_price=&spice_min=&spice_max=&include_ineligible=` | Bearer | menu; dishes you can't eat are hidden and counted |
 
 `Bearer` accepts either a session JWT or a `tg_` API token. Another user's resources return `404`.

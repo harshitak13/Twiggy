@@ -3,3 +3,4 @@
 export { DIETS, Diet, VEG_TYPES, VegType } from "./diet.js";
 export { ALLERGENS, Allergen, normaliseAllergen, inferAllergens, mergeAllergens } from "./allergens.js";
 export { AllergenList, SignupInput, LoginInput, ProfileUpdate, EvalTokenRequest } from "./api.js";
+export { SearchFilters, MenuFilters } from "./catalog.js";

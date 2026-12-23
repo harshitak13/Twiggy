@@ -7,12 +7,18 @@ import { evalRoutes } from "./routes/eval.routes.js";
 import { profileRoutes } from "./routes/profile.routes.js";
 import { tokenRoutes } from "./routes/tokens.routes.js";
 import { cityRoutes, orderRoutes } from "./routes/misc.routes.js";
+import { catalogRoutes } from "./routes/catalog.routes.js";
 
-export type AppDeps = { db: Db; jwtSecret: string };
+export type AppDeps = {
+  db: Db;
+  jwtSecret: string;
+  // The clock used for opening hours. Injected so tests (and NOW_OVERRIDE) can fix the time.
+  now: () => Date;
+};
 
 // The app is built separately from index.ts so tests can mount it on a random port with an
 // in-memory database, without starting the real server.
-export function createApp({ db, jwtSecret }: AppDeps) {
+export function createApp({ db, jwtSecret, now }: AppDeps) {
   const app = express();
   // Express's default body limit, written out so it's visible: no request we accept is near it.
   app.use(express.json({ limit: "100kb" }));
@@ -32,6 +38,7 @@ export function createApp({ db, jwtSecret }: AppDeps) {
   app.use("/api/profile", auth, profileRoutes(db));
   app.use("/api/tokens", auth, tokenRoutes(db));
   app.use("/api/orders", auth, orderRoutes(db));
+  app.use("/api/restaurants", auth, catalogRoutes(db, now));
 
   app.use(errorHandler);
   return app;

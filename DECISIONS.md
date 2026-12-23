@@ -139,3 +139,56 @@ One entry per design decision. Newest at the bottom.
 - **Why:** real Postgres semantics (unique indexes, arrays, transactions, checks) with no network,
   no shared state between test files and no risk to the real data. Mocks would miss exactly the bugs
   that matter here (a missing `userId` filter). Cost: about 2 to 6 s of start-up per test file.
+
+## D13: ETA model: straight line at 20 km/h, plus 5 minutes (23 Dec 2026)
+
+- **Decision:** `eta = prep + haversine_km / 20 km/h × 60 + 5`, rounded up. A restaurant's ETA uses the
+  median prep time of its menu (a typical dish); a cart's uses its slowest item (dishes cook in parallel).
+  The constants live in `apps/api/src/domain/delivery.config.ts`.
+- **Alternatives:** a road-routing API; a separate detour factor (e.g. ×1.3) with a faster speed;
+  average prep instead of median.
+- **Why:** a routing API costs money, adds latency and a failure point, for data whose coordinates are
+  synthetic anyway. 20 km/h is a realistic door-to-door average for Indian city traffic when applied to
+  the straight line, so one constant covers both speed and detours; it's easy to explain and to change.
+  The 5 minutes covers pickup and handover, which don't scale with distance. Rounding up means we never
+  promise a time we'll miss by seconds. Median ignores one slow outlier dish. Effect on intent 1
+  ("arrives in 30 minutes") in Bengaluru: 3 dishes qualify.
+
+## D14: Opening hours are enforced from the IST clock; the clock can be pinned (23 Dec 2026)
+
+- **Decision:** a restaurant is open when `is_open` is true AND the current IST time is in its window.
+  Windows past midnight (`18:00-02:00`) are handled. IST is computed as UTC+5:30 (India has no daylight
+  saving). Search defaults to `open_now=true`. The clock is injected into the app, so tests fix it, and the
+  `NOW_OVERRIDE` env var can pin it for a demo or an eval run.
+- **Alternatives:** ignore `open_hours` and use only `is_open` (DATASET_NOTES.md §8.5 suggested this);
+  always use the real clock with no override.
+- **Why:** the spec asks for real hours, and a food app that shows shut restaurants as orderable is wrong.
+  The risk: between 02:00 and 10:00 IST every restaurant is closed, so an eval run in that window would find
+  nothing. `NOW_OVERRIDE` is the escape hatch; whether to set it on the eval deployment is an open question.
+  Every empty result carries a hint naming the reason ("No restaurant in Pune is open at 02:00 IST").
+
+## D15: Search filters in TypeScript, after one query per city (23 Dec 2026)
+
+- **Decision:** search loads all available dishes of the city's restaurants in one SQL query (at most about
+  500 rows) and applies eligibility, text matching, filters, ETA and ranking in TypeScript.
+- **Alternatives:** express every filter in SQL (array operators for allergens, `ILIKE`, `pg_trgm`).
+- **Why:** the eligibility rule (`guardrails/eligibility.ts`) must be identical in search, menus and the
+  cart. One pure, unit-tested function guarantees that; a SQL copy could drift. ETA needs haversine,
+  which is clearer in TypeScript. At this data size the query is one round trip either way (about 0.4 s
+  end to end on Neon, mostly network). If the catalogue grew 100×, we'd move the cheap filters (city,
+  price, allergens) into SQL and keep the rest.
+
+## D16: Free-text queries are parsed, can only tighten, and empty results explain themselves (23 Dec 2026)
+
+- **Decision:** `domain/searchQuery.ts` pulls "spicy", "mild", "under 300", "in 30 minutes", "no peanuts",
+  "allergic to soy", "gluten free", "veg", "jain" and "vegan" out of `query`; the rest are words matched
+  against dish name, cuisine and restaurant name (word prefix, so "biryanis" and "desserts" match). Every
+  extracted constraint can only make results stricter; "non veg" from a veg user is ignored and reported.
+  Responses include `interpreted` (what we understood), `funnel` (how many dishes survived each stage)
+  and, when empty, a `hint` saying why.
+- **Alternatives:** require structured filters only; let the LLM do all interpretation.
+- **Why:** LLMs often pass the user's sentence straight through as `query`, so understanding it makes our
+  tools robust to a careless caller. Because the parser can only tighten, a misparse costs results, never
+  safety. The hint lets an agent answer the trap intents honestly: "Every Chinese dish contains soy",
+  "Nothing in Pune matches paneer biryani". A dish-name match scores twice a cuisine or restaurant-name
+  match, because restaurant names often contradict their cuisine (DATASET_NOTES.md §6).
