@@ -82,3 +82,60 @@ One entry per design decision. Newest at the bottom.
 - **Why:** truncating would cascade into carts and orders, deleting test users' history every time we
   re-seed after a guardrail change. Upsert keeps ids stable (the judges use them) and makes the seed safe to
   re-run.
+
+## D7: Sessions are Bearer JWTs; the API sets no cookies (23 Dec 2026)
+
+- **Decision:** signup and login return a 7-day HS256 JWT in the JSON body. Every protected route reads
+  `Authorization: Bearer`, where `tg_...` means an API token and anything else must be a valid JWT. The
+  Next.js server keeps the JWT in its own httpOnly cookie and forwards it as a Bearer header.
+- **Alternatives:** the API sets an httpOnly cookie itself; server-side sessions in a table.
+- **Why:** one header format for web and MCP keeps `requireUser` to one code path. An API that never reads
+  cookies can't be hit by CSRF. Stateless JWTs need no lookup per request. Cost: a JWT can't be revoked
+  before it expires; acceptable for a 7-day demo session, and API tokens (which can be) are what the MCP
+  clients use.
+
+## D8: Signup creates a cautious default profile (23 Dec 2026)
+
+- **Decision:** a new account starts as `veg`, no allergens, at the centre of the first city
+  (alphabetically, Bengaluru). The web app asks for the real values right after signup.
+- **Alternatives:** require diet and city at signup; allow an empty profile.
+- **Why:** signup stays the 3 fields in the spec, and every user always has a complete profile, so no
+  service ever has to handle "no diet yet". `veg` is the safe default: it can only hide food, never
+  show meat or egg to someone who doesn't eat it.
+
+## D9: Localities are derived compass points, not real neighbourhoods (23 Dec 2026)
+
+- **Decision:** each city offers 5 localities: Central (mean of its restaurants' coordinates) and
+  North/South/East/West, halfway from the centre to the edge of the restaurant area. Raw lat/lng is accepted
+  only within that area plus about 5 km. `GET /api/cities` lists them.
+- **Alternatives:** real neighbourhood names with looked-up coordinates; free lat/lng anywhere.
+- **Why:** the dataset has no user addresses. Real names (Koramangala...) with coordinates we invented
+  would be wrong in a way users notice. Compass points are honest and always inside the delivery area.
+  The city check stops a profile ending up in another city, which would break ETA and search.
+
+## D10: Every eval-token call creates a new user (23 Dec 2026)
+
+- **Decision:** `POST /api/eval/token` always creates a fresh user, profile and token in one transaction.
+  No deduplication by profile.
+- **Alternatives:** reuse a user when the same profile is sent again.
+- **Why:** the judges run 15 tasks, possibly in parallel, possibly with the same profile. Shared users would
+  share carts, and one task would see another's items. Fresh users can't interfere, and a retried request
+  just makes one more throwaway user. Rate limit: 60 per minute per IP. Measured on Neon: about 0.43 s per
+  call (5 round trips).
+
+## D11: Another user's resource is 404, never 403 (23 Dec 2026)
+
+- **Decision:** every service takes `userId` and puts it in the `WHERE` clause. A row that exists but
+  belongs to someone else is "not found". Ids that aren't valid UUIDs are 404 too.
+- **Alternatives:** look up by id, then compare owners and return 403.
+- **Why:** a 403 confirms the id exists, which leaks information. Filtering in the query also means there's
+  no "forgot to check the owner" bug: the row simply never loads.
+
+## D12: HTTP tests run on PGlite (in-memory Postgres) (23 Dec 2026)
+
+- **Decision:** tests start the real Express app on a random port with a PGlite database (Postgres compiled
+  to WASM). The schema is created from `schema.ts` with drizzle-kit's diff API.
+- **Alternatives:** a test branch on Neon; mocking the database.
+- **Why:** real Postgres semantics (unique indexes, arrays, transactions, checks) with no network,
+  no shared state between test files and no risk to the real data. Mocks would miss exactly the bugs
+  that matter here (a missing `userId` filter). Cost: about 2 to 6 s of start-up per test file.

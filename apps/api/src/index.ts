@@ -1,7 +1,10 @@
 import { createApp } from "./app.js";
+import { loadConfig } from "./config.js";
+import { createDb } from "./db/client.js";
 
-const port = Number(process.env.PORT ?? 4000);
+const config = loadConfig();
+const { db } = createDb();
 
-createApp().listen(port, () => {
-  console.log(`api listening on http://localhost:${port}`);
+createApp({ db, jwtSecret: config.jwtSecret }).listen(config.port, () => {
+  console.log(`api listening on http://localhost:${config.port}`);
 });

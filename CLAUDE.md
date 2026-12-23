@@ -61,6 +61,10 @@ Keep dataset ids (`R001`, `D0001`, ...) unchanged: the judges' tests use them.
 - Prefer plain functions and plain objects over classes and frameworks.
 - Guardrail logic is pure functions in `apps/api/src/guardrails/` with tests; database code calls them.
 - Tools and services read `description_safe`, never `description_raw`.
+- Every service function takes `userId` explicitly and every query filters by it; another user's row is a
+  404 (DECISIONS.md D11). Routes get the id from `userIdOf(req)` behind `requireUser`.
+- Services throw `HttpError` for expected failures and never touch `res`; `errorHandler` formats them.
+- HTTP tests use `startTestApp()` from `apps/api/src/test/harness.ts` (in-memory PGlite, never Neon).
 - `apps/web` uses Next.js 16; read `apps/web/AGENTS.md` and the bundled docs it points to before writing
   Next.js code, because APIs differ from older versions.
 
