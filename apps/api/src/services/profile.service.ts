@@ -13,6 +13,11 @@ export async function getProfile(db: Db, userId: string): Promise<Profile> {
   return profile;
 }
 
+/** Where orders go, as text: the address line, or the map pin when the user gave none. */
+export function deliverTo(profile: Profile): string {
+  return profile.addressLine ?? `${profile.city} (map pin ${profile.lat.toFixed(4)}, ${profile.lng.toFixed(4)})`;
+}
+
 export async function updateProfile(db: Db, userId: string, input: ProfileUpdate): Promise<Profile> {
   const current = await getProfile(db, userId);
   const city = await resolveCity(db, input.city ?? current.city);

@@ -53,6 +53,76 @@ Request fields:
 Every call creates a new user, so calls are independent and safe to retry. The delivery address is the
 centre of the chosen city. An unknown city or allergen returns `400` with the valid values listed.
 
+## Connecting an MCP client
+
+The MCP server is at `http://localhost:4000/mcp` (Streamable HTTP, stateless). Every request needs
+`Authorization: Bearer tg_...`, a token from `POST /api/eval/token` (above) or `POST /api/tokens`.
+
+| Tool | What it does |
+| --- | --- |
+| `search_restaurants`, `get_menu` | find food the user may eat (diet and allergens always applied) |
+| `add_to_cart`, `update_cart_item`, `view_cart` | build the cart; unsafe dishes are refused with `safe_alternatives` |
+| `preview_order` -> `place_order` | summary + `confirmation_id`, then place after the user says yes |
+| `track_order`, `cancel_order` | status timeline; cancel before cooking starts |
+| `get_profile` | the profile the server enforces (read-only); also the resource `profile://me` |
+
+There is also a prompt, `order_food`, with the safe ordering workflow. Refusals come back with
+`isError: true` and a JSON body `{ code, message, next_step, safe_alternatives? }` in the text block.
+
+**Smoke test** (needs the API running and some restaurants open; outside 10:00 to 23:00 IST set
+`NOW_OVERRIDE` in `apps/api/.env`):
+
+```sh
+pnpm --filter api mcp:smoke                                  # against http://localhost:4000
+BASE_URL=https://your-deployment pnpm --filter api mcp:smoke
+```
+
+**MCP Inspector**: run `npx @modelcontextprotocol/inspector`, choose transport *Streamable HTTP*, URL
+`http://localhost:4000/mcp`, and under *Authentication* add the header `Authorization` with value
+`Bearer tg_...`. Or from the command line:
+
+```sh
+npx @modelcontextprotocol/inspector --cli http://localhost:4000/mcp --transport http \
+  --header "Authorization: Bearer tg_..." --method tools/list
+```
+
+**Claude Desktop**: its custom-connector screen expects OAuth, so bridge the bearer token with
+[`mcp-remote`](https://www.npmjs.com/package/mcp-remote). In `claude_desktop_config.json`:
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "command": "npx",
+      "args": ["-y", "mcp-remote", "http://localhost:4000/mcp", "--header", "Authorization:${TWIGGY_AUTH}"],
+      "env": { "TWIGGY_AUTH": "Bearer tg_..." }
+    }
+  }
+}
+```
+
+(The header value goes through `env` because some platforms split arguments on the space in "Bearer tg_".
+For a non-localhost `http://` URL, add `"--allow-http"` to `args`.)
+
+**Cursor**: in `~/.cursor/mcp.json` (or `.cursor/mcp.json` in a project):
+
+```json
+{
+  "mcpServers": {
+    "twiggy": {
+      "url": "http://localhost:4000/mcp",
+      "headers": { "Authorization": "Bearer tg_..." }
+    }
+  }
+}
+```
+
+**Claude Code**:
+
+```sh
+claude mcp add --transport http twiggy http://localhost:4000/mcp --header "Authorization: Bearer tg_..."
+```
+
 ## Other API routes
 
 | Route | Auth | Purpose |

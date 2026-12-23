@@ -9,7 +9,7 @@ import { toISTString } from "../domain/hours.js";
 import { CONFIRMATION_TTL_MS, cartHash, makeConfirmationId, parseConfirmationId, signatureMatches } from "../guardrails/confirmation.js";
 import { HIGH_VALUE_THRESHOLD, type CartCheck } from "../guardrails/policy.js";
 import { bumpCart, describeCart, loadCart, lockCart, type CartState } from "./cart.service.js";
-import { getProfile, type Profile } from "./profile.service.js";
+import { deliverTo, getProfile } from "./profile.service.js";
 import { trackOrder } from "./order.service.js";
 
 // The two-step checkout (DECISIONS.md D18):
@@ -29,8 +29,6 @@ function refuseCart(check: CartCheck) {
     violations: check.violations,
   });
 }
-
-const deliverTo = (profile: Profile) => profile.addressLine ?? `${profile.city} (map pin ${profile.lat.toFixed(4)}, ${profile.lng.toFixed(4)})`;
 
 // ---------------------------------------------------------------------------------------------
 // preview_order

@@ -75,6 +75,19 @@ export async function trackOrder(db: Db, userId: string, orderId: string, now: D
   return orderJson(order, restaurantName, now, speedup);
 }
 
+/** The user's most recent order: "where's my food?" without knowing the order id. */
+export async function trackLatestOrder(db: Db, userId: string, now: Date, speedup: number) {
+  const [row] = await db
+    .select({ order: orders, restaurantName: restaurants.name })
+    .from(orders)
+    .innerJoin(restaurants, eq(orders.restaurantId, restaurants.id))
+    .where(eq(orders.userId, userId))
+    .orderBy(desc(orders.placedAt))
+    .limit(1);
+  if (!row) throw notFound("Order");
+  return orderJson(row.order, row.restaurantName, now, speedup);
+}
+
 /** The user's orders, newest first. */
 export async function listOrders(db: Db, userId: string, now: Date, speedup: number) {
   const rows = await db

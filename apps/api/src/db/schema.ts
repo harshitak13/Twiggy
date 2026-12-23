@@ -238,3 +238,25 @@ export const orders = pgTable(
     check("orders_total_matches", sql`${t.total} = ${t.subtotal} + ${t.deliveryFee}`),
   ],
 );
+
+// ---------- MCP audit log ----------
+
+// One row per MCP tool call, success or refusal. Evals read it to see what an agent actually did
+// (did it preview before placing? did it try the allergen dish?), and Genie shows it as the trace.
+export const toolCalls = pgTable(
+  "tool_calls",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    tool: text("tool").notNull(),
+    // The arguments as the caller sent them (after validation).
+    args: jsonb("args").notNull(),
+    // "ok", or the error code the caller got back ("ALLERGEN_CONFLICT", "not_found", ...).
+    resultCode: text("result_code").notNull(),
+    durationMs: integer("duration_ms").notNull(),
+    createdAt: createdAt(),
+  },
+  (t) => [index("tool_calls_user_id_created_at_idx").on(t.userId, t.createdAt)],
+);

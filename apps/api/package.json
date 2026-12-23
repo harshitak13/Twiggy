@@ -10,9 +10,11 @@
     "typecheck": "tsc -p tsconfig.json",
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
-    "seed": "tsx --env-file-if-exists=.env src/db/seed.ts"
+    "seed": "tsx --env-file-if-exists=.env src/db/seed.ts",
+    "mcp:smoke": "tsx scripts/mcp-smoke.ts"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "@node-rs/argon2": "^2.2.2",
     "@twiggy/shared": "workspace:*",
     "drizzle-orm": "^0.45.4",

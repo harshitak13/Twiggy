@@ -266,3 +266,33 @@ One entry per design decision. Newest at the bottom.
   check would let "under ₹300" orders cost ₹340 (DATASET_NOTES.md §8.10). One restaurant per cart is how
   food delivery works and keeps ETA, fee and "is it open" single answers. The mismatch error tells the
   LLM to ask the user before throwing their cart away.
+
+## D22: The MCP server is stateless, one server per request, bound to one user (24 Dec 2026)
+
+- **Decision:** `POST /mcp` authenticates the `tg_` bearer token (401 with `WWW-Authenticate` otherwise),
+  then builds a new `McpServer` for that user and request, with `StreamableHTTPServerTransport` in stateless
+  mode (`sessionIdGenerator: undefined`, plain JSON replies). Every tool closes over the authenticated
+  `userId`; no tool has a user argument. `GET` and `DELETE /mcp` return 405. Every tool call is written to
+  `tool_calls` (user, tool, args, duration, result code). Only API tokens are accepted, not session JWTs.
+- **Alternatives:** sessions (`Mcp-Session-Id`) with one long-lived server per session; one global server
+  that reads the user from `extra.authInfo` on each call.
+- **Why:** stateless needs no session store, survives restarts and works behind any number of instances
+  (Render, Fly), and the judges' harness never has to resume anything. Binding the user by closure makes
+  "act for another user" impossible to express: there is no parameter to forge. Building a server per
+  request is in-memory work (registering ten tools), small next to the database round trips. The cost: no server-to-client
+  notifications or streaming, which none of our tools need. Tool handlers only call services, so MCP,
+  REST and Genie share every guardrail. The log is what evals and Genie's trace read.
+
+## D23: Tool results repeat their JSON as text; refusals are text only (24 Dec 2026)
+
+- **Decision:** a successful tool call returns `structuredContent` (validated against the tool's zod
+  `outputSchema`) and one text block: a one-line summary, a blank line, then the same JSON. A refusal returns
+  `isError: true` and one text block: `Refused (CODE): message`, a blank line, then
+  `{ code, message, next_step, safe_alternatives?, ... }`, with no `structuredContent`.
+- **Alternatives:** a summary-only text block (as the plan suggested); `structuredContent` on errors too.
+- **Why:** many MCP clients pass only text content to the model, and the MCP spec says a tool returning
+  structured content SHOULD also return it serialised as text. With a summary only, a judge's LLM might
+  never see a dish id. Refusals can't use `structuredContent`: the SDK client validates it against the
+  tool's success schema even when `isError` is set, and throws (EVAL_LOG.md E1). `next_step` tells any LLM
+  how to recover; for guardrail codes the mapping is a `Record<ErrorCode, string>`, so a new code without
+  advice doesn't compile.

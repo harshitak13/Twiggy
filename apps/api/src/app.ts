@@ -10,6 +10,7 @@ import { cityRoutes } from "./routes/misc.routes.js";
 import { catalogRoutes } from "./routes/catalog.routes.js";
 import { cartRoutes } from "./routes/cart.routes.js";
 import { orderRoutes } from "./routes/orders.routes.js";
+import { mcpRoutes } from "./mcp/routes.js";
 
 export type AppDeps = {
   db: Db;
@@ -47,6 +48,10 @@ export function createApp({ db, jwtSecret, confirmationSecret, now, simSpeedup }
   app.use("/api/restaurants", auth, catalogRoutes(db, now));
   app.use("/api/cart", auth, cartRoutes(db, now));
   app.use("/api/orders", auth, orderRoutes(db, now, { confirmationSecret, simSpeedup }));
+
+  // The remote MCP server: the same services, as tools. Its own auth (API tokens only, 401 with
+  // WWW-Authenticate), because MCP clients expect that exact behaviour.
+  app.use("/mcp", mcpRoutes({ db, now, settings: { confirmationSecret, simSpeedup } }));
 
   app.use(errorHandler);
   return app;

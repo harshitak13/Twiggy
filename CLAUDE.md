@@ -69,6 +69,8 @@ Keep dataset ids (`R001`, `D0001`, ...) unchanged: the judges' tests use them.
 - "May this dish or cart be ordered now?" is answered only by `checkDish()` / `checkCart()` in
   `apps/api/src/guardrails/policy.ts` (DECISIONS.md D17). Refusals use `refuse(code, ...)` with a code from
   `ErrorCode` in `packages/shared/src/checkout.ts`.
+- MCP tools (`apps/api/src/mcp/server.ts`) only call a service inside `runTool()`; they never take a user id
+  (it comes from the bearer token, DECISIONS.md D22) and never format errors themselves (D23).
 - Free text and filters may only tighten the profile, never loosen it (DECISIONS.md D16).
 - Code that depends on the time takes `now: Date` as a parameter; only `config.ts` reads the real clock.
 - HTTP tests use `startTestApp()` from `apps/api/src/test/harness.ts` (in-memory PGlite, never Neon).

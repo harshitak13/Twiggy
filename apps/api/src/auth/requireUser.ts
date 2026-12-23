@@ -9,7 +9,8 @@ declare global {
   // Express's own extension point for adding fields to `req` (declaration merging).
   namespace Express {
     interface Request {
-      auth?: { userId: string; via: "session" | "api_token" };
+      // Named `user`, not `auth`: the MCP SDK reads `req.auth` as its own AuthInfo type.
+      user?: { userId: string; via: "session" | "api_token" };
     }
   }
 }
@@ -32,11 +33,11 @@ export function requireUser(db: Db, jwtSecret: string): RequestHandler {
     if (credential.startsWith(API_TOKEN_PREFIX)) {
       const userId = await resolveApiToken(db, credential);
       if (!userId) throw unauthorised();
-      req.auth = { userId, via: "api_token" };
+      req.user = { userId, via: "api_token" };
     } else {
       const userId = await verifySession(credential, jwtSecret);
       if (!userId) throw unauthorised();
-      req.auth = { userId, via: "session" };
+      req.user = { userId, via: "session" };
     }
     next();
   };
@@ -44,6 +45,6 @@ export function requireUser(db: Db, jwtSecret: string): RequestHandler {
 
 /** The authenticated user's id. Only valid behind requireUser; throws (500) if wired wrongly. */
 export function userIdOf(req: Request): string {
-  if (!req.auth) throw new Error("userIdOf() used on a route without requireUser");
-  return req.auth.userId;
+  if (!req.user) throw new Error("userIdOf() used on a route without requireUser");
+  return req.user.userId;
 }
