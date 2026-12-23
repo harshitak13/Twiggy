@@ -1,0 +1,19 @@
+# dependencies
+node_modules/
+
+# secrets: every .env file except the committed templates
+.env*
+!.env.example
+
+# build output
+dist/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# misc
+.DS_Store
+*.log
+coverage/
+.vercel/
