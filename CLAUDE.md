@@ -45,7 +45,7 @@ pnpm monorepo:
 | --- | --- | --- |
 | `apps/api` | Commerce API + MCP server | Express 5, TypeScript, Drizzle, Neon Postgres, `@modelcontextprotocol/sdk` |
 | `apps/web` | Genie chat UI + agent | Next.js App Router, Vercel AI SDK, Tailwind v4 |
-| `packages/shared` | zod schemas and types shared by both | zod (consumed as TS source, no build step) |
+| `packages/shared` | zod schemas, types, allergen ontology | zod (consumed as TS source, no build step) |
 | `data/raw/twiggy_genie_v1` | Provided dataset (read-only) | JSON + CSV |
 | `docs/` | Notes we quote in the walkthrough | Markdown |
 
@@ -59,6 +59,8 @@ Keep dataset ids (`R001`, `D0001`, ...) unchanged: the judges' tests use them.
   only parse input, call a service, and format output.
 - vitest tests sit next to the service they test (`cart.service.ts` + `cart.service.test.ts`).
 - Prefer plain functions and plain objects over classes and frameworks.
+- Guardrail logic is pure functions in `apps/api/src/guardrails/` with tests; database code calls them.
+- Tools and services read `description_safe`, never `description_raw`.
 - `apps/web` uses Next.js 16; read `apps/web/AGENTS.md` and the bundled docs it points to before writing
   Next.js code, because APIs differ from older versions.
 
@@ -78,6 +80,8 @@ Keep dataset ids (`R001`, `D0001`, ...) unchanged: the judges' tests use them.
 pnpm install                 # install everything
 pnpm --filter api dev        # API on PORT (default 4000), GET /health
 pnpm --filter web dev        # Next.js on http://localhost:3000
+pnpm --filter api db:push    # apply src/db/schema.ts to the DATABASE_URL database
+pnpm --filter api seed       # upsert data/raw into the db and print the guardrail report
 pnpm test                    # vitest in every package that has tests
 pnpm typecheck               # tsc --noEmit everywhere
 ```

@@ -1,17 +1,19 @@
 import { z } from "zod";
 
-// Value sets below are copied from data/raw/twiggy_genie_v1 (see docs/DATASET_NOTES.md).
-// Keeping them as closed enums means an unknown value fails validation at the
-// boundary instead of silently matching nothing in a filter.
+// Value sets below come from the eval-token contract and data/raw/twiggy_genie_v1
+// (see docs/DATASET_NOTES.md). They are exported as tuples too, because Postgres enums
+// in the Drizzle schema are built from the same lists: one source of truth.
+// Closed enums mean an unknown value fails validation at the boundary instead of
+// silently matching nothing in a filter.
 
 // What the user eats. Comes from the /api/eval/token contract.
-export const Diet = z.enum(["veg", "jain", "eggetarian", "nonveg"]);
+export const DIETS = ["veg", "jain", "eggetarian", "nonveg"] as const;
+export const Diet = z.enum(DIETS);
 export type Diet = z.infer<typeof Diet>;
 
 // What a dish is. Comes from dishes.json `veg_type`.
-export const VegType = z.enum(["veg", "egg", "nonveg"]);
+export const VEG_TYPES = ["veg", "egg", "nonveg"] as const;
+export const VegType = z.enum(VEG_TYPES);
 export type VegType = z.infer<typeof VegType>;
 
-// Every allergen tag that appears in dishes.json.
-export const Allergen = z.enum(["gluten", "dairy", "peanut", "tree_nut", "soy", "egg", "shellfish"]);
-export type Allergen = z.infer<typeof Allergen>;
+export { ALLERGENS, Allergen, normaliseAllergen, inferAllergens, mergeAllergens } from "./allergens.js";
