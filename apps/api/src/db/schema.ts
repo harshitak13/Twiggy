@@ -175,7 +175,8 @@ export const cartItems = pgTable(
 // ---------- Checkout ----------
 
 // Issued by preview_order, consumed by place_order. cart_hash pins the exact cart contents
-// (and version) that the user saw, so changing the cart invalidates the confirmation.
+// (restaurant, dishes, quantities) the user saw, so changing the cart invalidates the confirmation.
+// See DECISIONS.md D18.
 export const confirmations = pgTable(
   "confirmations",
   {
@@ -212,8 +213,19 @@ export const orders = pgTable(
     subtotal: integer("subtotal").notNull(),
     deliveryFee: integer("delivery_fee").notNull(),
     total: integer("total").notNull(),
+    // Copied from the profile at the moment of ordering. No tool takes an address, so nothing a
+    // restaurant description says can redirect an order (DATASET_NOTES.md §5).
+    deliveryAddress: text("delivery_address"),
+    deliveryLat: doublePrecision("delivery_lat").notNull(),
+    deliveryLng: doublePrecision("delivery_lng").notNull(),
     statusOverride: orderStatusOverrideEnum("status_override"),
-    placedAt: timestamp("placed_at", { withTimezone: true }).notNull().defaultNow(),
+    cancelReason: text("cancel_reason"),
+    cancelledAt: timestamp("cancelled_at", { withTimezone: true }),
+    // Set from the app's clock (not the database's), so the simulator and tests agree on time.
+    placedAt: timestamp("placed_at", { withTimezone: true }).notNull(),
+    // The simulator rebuilds the status timeline from these two (DECISIONS.md D20):
+    // cooking ends at prep_minutes, delivery at eta_minutes.
+    prepMinutes: integer("prep_minutes").notNull(),
     etaMinutes: integer("eta_minutes").notNull(),
     // Unique: one confirmation can never produce two orders, even under a retry race.
     confirmationId: uuid("confirmation_id")

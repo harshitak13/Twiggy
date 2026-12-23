@@ -4,18 +4,12 @@ import type { EvalTokenRequest, LoginInput, SignupInput } from "@twiggy/shared";
 import type { Db } from "../db/client.js";
 import { apiTokens, profiles, users } from "../db/schema.js";
 import { HttpError } from "../http/errors.js";
+import { isUniqueViolation } from "../db/pgErrors.js";
 import { burnPasswordCheck, hashPassword, verifyPassword } from "../auth/password.js";
 import { generateApiToken } from "../auth/apiToken.js";
 import { listCities, resolveCity } from "./geo.service.js";
 
 export type PublicUser = { id: string; email: string; name: string | null };
-
-// Postgres error 23505 = unique_violation. Drizzle may wrap the driver error, so look at the cause too.
-function isUniqueViolation(error: unknown): boolean {
-  const codeOf = (e: unknown) => (typeof e === "object" && e !== null && "code" in e ? e.code : undefined);
-  const cause = typeof error === "object" && error !== null && "cause" in error ? error.cause : undefined;
-  return codeOf(error) === "23505" || codeOf(cause) === "23505";
-}
 
 const emailTaken = () => new HttpError(409, "email_taken", "An account with this email already exists");
 

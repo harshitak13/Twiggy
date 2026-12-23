@@ -1,5 +1,6 @@
 import type { ErrorRequestHandler } from "express";
 import { ZodError } from "zod";
+import type { ErrorCode } from "@twiggy/shared";
 
 // Thrown by services for expected failures. The error handler turns it into JSON, so services
 // never touch `res` and stay testable without HTTP.
@@ -16,6 +17,16 @@ export class HttpError extends Error {
 
 // "Not yours" and "doesn't exist" give the same 404, so ids can't be probed (see requireUser).
 export const notFound = (what: string) => new HttpError(404, "not_found", `${what} not found`);
+
+/**
+ * A business-rule refusal with a code from packages/shared (ErrorCode). 400 when the request
+ * itself is unusable (no or bad confirmation id); 409 when a valid request conflicts with the
+ * rules or the current state. Clients should branch on `error` (the code), not the status.
+ */
+export function refuse(code: ErrorCode, message: string, details?: Record<string, unknown>): HttpError {
+  const status = code === "CONFIRMATION_REQUIRED" || code === "CONFIRMATION_INVALID" ? 400 : 409;
+  return new HttpError(status, code, message, details);
+}
 
 export const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, _next) => {
   if (error instanceof HttpError) {

@@ -64,8 +64,11 @@ Keep dataset ids (`R001`, `D0001`, ...) unchanged: the judges' tests use them.
 - Every service function takes `userId` explicitly and every query filters by it; another user's row is a
   404 (DECISIONS.md D11). Routes get the id from `userIdOf(req)` behind `requireUser`.
 - Services throw `HttpError` for expected failures and never touch `res`; `errorHandler` formats them.
-- "May this user eat this dish?" is answered only by `dishViolations()` in
+- "May this user eat this dish?" is answered only by `dishConflicts()` / `dishViolations()` in
   `apps/api/src/guardrails/eligibility.ts`, everywhere (search, menu, cart, checkout). Never re-implement it.
+- "May this dish or cart be ordered now?" is answered only by `checkDish()` / `checkCart()` in
+  `apps/api/src/guardrails/policy.ts` (DECISIONS.md D17). Refusals use `refuse(code, ...)` with a code from
+  `ErrorCode` in `packages/shared/src/checkout.ts`.
 - Free text and filters may only tighten the profile, never loosen it (DECISIONS.md D16).
 - Code that depends on the time takes `now: Date` as a parameter; only `config.ts` reads the real clock.
 - HTTP tests use `startTestApp()` from `apps/api/src/test/harness.ts` (in-memory PGlite, never Neon).

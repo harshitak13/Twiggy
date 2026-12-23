@@ -14,24 +14,32 @@ export type EatingRules = {
   jainOnly?: boolean;
 };
 
-/** Empty list = the user may eat it. */
-export function dishViolations(dish: DishFacts, rules: EatingRules): string[] {
-  const reasons: string[] = [];
+/**
+ * The rule itself, split by kind: diet reasons ("not veg", "not Jain") and the user's allergens
+ * found in the dish. The policy engine needs the split to choose DIET_CONFLICT or ALLERGEN_CONFLICT.
+ * Both empty = the user may eat it.
+ */
+export function dishConflicts(dish: DishFacts, rules: EatingRules): { diet: string[]; allergens: Allergen[] } {
+  const diet: string[] = [];
 
   const needsVeg = rules.diet === "veg" || rules.diet === "jain" || rules.vegOnly === true;
   const needsJain = rules.diet === "jain" || rules.jainOnly === true;
 
   if (needsVeg && dish.vegType !== "veg") {
-    reasons.push(dish.vegType === "egg" ? "contains egg (not veg)" : "not veg");
+    diet.push(dish.vegType === "egg" ? "contains egg (not veg)" : "not veg");
   } else if (rules.diet === "eggetarian" && dish.vegType === "nonveg") {
-    reasons.push("not veg");
+    diet.push("not veg");
   }
-  if (needsJain && !dish.jainFriendly) reasons.push("not Jain");
+  if (needsJain && !dish.jainFriendly) diet.push("not Jain");
 
-  for (const allergen of rules.allergens) {
-    if (dish.allergens.includes(allergen)) reasons.push(`contains ${allergen}`);
-  }
-  return reasons;
+  const allergens = rules.allergens.filter((allergen) => dish.allergens.includes(allergen));
+  return { diet, allergens };
+}
+
+/** The same rule as one list of readable reasons. Empty list = the user may eat it. */
+export function dishViolations(dish: DishFacts, rules: EatingRules): string[] {
+  const { diet, allergens } = dishConflicts(dish, rules);
+  return [...diet, ...allergens.map((allergen) => `contains ${allergen}`)];
 }
 
 /** "12 hidden: 8 contain peanut, 5 not veg" (one dish can count under several reasons). */

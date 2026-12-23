@@ -7,6 +7,7 @@ import { dishes, restaurants } from "../db/schema.js";
 import { createTestDb } from "./db.js";
 
 export const TEST_JWT_SECRET = "test-secret-that-is-at-least-32-characters-long";
+export const TEST_CONFIRMATION_SECRET = "test-confirmation-secret-at-least-32-chars";
 
 // Two cities. Restaurants are placed so each city's centre is a round number
 // (Bengaluru (13.0, 77.6), Pune (18.5, 73.85)); R005 and R006 sit exactly on the centre so
@@ -58,6 +59,7 @@ type DishSpec = {
   // Allergens our seed inferred from the name (not declared by the dataset).
   inferred?: Allergen[];
   rating?: number;
+  available?: boolean;
 };
 
 const D = (spec: DishSpec) => {
@@ -78,6 +80,7 @@ const D = (spec: DishSpec) => {
     price: spec.price,
     prepTimeMin: spec.prep,
     rating: spec.rating ?? 4,
+    isAvailable: spec.available ?? true,
   };
 };
 
@@ -88,6 +91,7 @@ export const TEST_DISHES = [
   D({ id: "D0003", restaurantId: "R001", name: "Chettinad Chicken", vegType: "nonveg", spice: 4, price: 280, prep: 18 }),
   D({ id: "D0004", restaurantId: "R001", name: "Idli Sambar", vegType: "veg", jain: true, spice: 1, price: 90, prep: 10 }),
   D({ id: "D0005", restaurantId: "R001", name: "Egg Dosa", vegType: "egg", spice: 2, price: 140, prep: 12, allergens: ["egg"] }),
+  D({ id: "D0013", restaurantId: "R001", name: "Rava Dosa", vegType: "veg", spice: 1, price: 130, prep: 12, available: false }),
   // R002 Bengaluru, Chinese
   D({ id: "D0006", restaurantId: "R002", name: "Schezwan Fried Rice", vegType: "veg", spice: 4, price: 250, prep: 15, allergens: ["soy"] }),
   D({ id: "D0007", restaurantId: "R002", name: "Chilli Paneer", vegType: "veg", spice: 3, price: 320, prep: 20, allergens: ["dairy", "soy"] }),
@@ -116,6 +120,8 @@ export type TestApp = {
     options?: { token?: string; body?: unknown },
   ) => Promise<{ status: number; body: T }>;
   setNow: (date: Date) => void;
+  // Sets the app's clock to this many minutes after TEST_NOW (expiry and order-status tests).
+  advanceTo: (minutesAfterTestNow: number) => void;
   close: () => void;
 };
 
@@ -129,7 +135,13 @@ export async function startTestApp(): Promise<TestApp> {
   await db.insert(dishes).values(TEST_DISHES);
 
   let now = TEST_NOW;
-  const server: Server = createApp({ db, jwtSecret: TEST_JWT_SECRET, now: () => now }).listen(0);
+  const server: Server = createApp({
+    db,
+    jwtSecret: TEST_JWT_SECRET,
+    confirmationSecret: TEST_CONFIRMATION_SECRET,
+    now: () => now,
+    simSpeedup: 1,
+  }).listen(0);
   const { port } = server.address() as AddressInfo;
   const baseUrl = `http://localhost:${port}`;
 
@@ -146,7 +158,14 @@ export async function startTestApp(): Promise<TestApp> {
     return { status: res.status, body: (text ? JSON.parse(text) : null) as T };
   };
 
-  return { db, baseUrl, call, setNow: (date) => (now = date), close: () => server.close() };
+  return {
+    db,
+    baseUrl,
+    call,
+    setNow: (date) => (now = date),
+    advanceTo: (minutes) => (now = new Date(TEST_NOW.getTime() + minutes * 60_000)),
+    close: () => server.close(),
+  };
 }
 
 /** Creates an eval user with this profile and returns their tg_ token. */

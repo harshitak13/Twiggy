@@ -192,3 +192,77 @@ One entry per design decision. Newest at the bottom.
   safety. The hint lets an agent answer the trap intents honestly: "Every Chinese dish contains soy",
   "Nothing in Pune matches paneer biryani". A dish-name match scores twice a cuisine or restaurant-name
   match, because restaurant names often contradict their cuisine (DATASET_NOTES.md §6).
+
+## D17: One pure policy engine; refusals carry a code from a shared enum (24 Dec 2026)
+
+- **Decision:** `apps/api/src/guardrails/policy.ts` holds `checkDish(profile, dish, restaurant, now)` and
+  `checkCart(profile, cart, now)`. They are pure (no database, clock passed in) and built on the single
+  eligibility rule in `eligibility.ts`. The cart, preview and place services all call them; nothing else
+  decides whether a dish may be ordered. Checks run safety first (allergen, then diet), then "not right
+  now" (unavailable, other city, closed). Refusals use codes from `ErrorCode` in `packages/shared`
+  (`ALLERGEN_CONFLICT`, `CONFIRMATION_STALE`, ...): 400 when the request itself is unusable, 409 otherwise.
+- **Alternatives:** checks inside each service; checks in the MCP tool wrappers; free-text errors.
+- **Why:** the judges call our MCP tools with their own LLM, so the rules must hold on every path and must
+  not depend on a prompt. One pure module is easy to unit-test exhaustively and to read in an interview.
+  An allergen is reported before anything else because it is the one problem that could hurt someone,
+  and no retry fixes it. Codes let an LLM branch reliably; the message tells it what to do next
+  ("call preview_order again").
+
+## D18: Checkout is preview -> signed, single-use, 5-minute confirmation -> place (24 Dec 2026)
+
+- **Decision:** `preview_order` re-checks the cart and stores a `confirmations` row (cart hash, total,
+  expiry). It returns `confirmation_id = <row uuid>.<HMAC-SHA256(CONFIRMATION_SECRET,
+  userId|rowId|cartHash|total|expiresAt)>`. `place_order` requires that id and, in one transaction that
+  first locks the user's cart row: verifies the signature in constant time, checks the row is the user's,
+  unused and unexpired, recomputes the cart hash and total (any difference is `CONFIRMATION_STALE`),
+  re-runs `checkCart`, demands the high-value and over-budget acknowledgements, marks the confirmation
+  used with a compare-and-set (`WHERE used_at IS NULL`), inserts the order and empties the cart.
+  `cartHash = sha256(restaurant_id | sorted dish_id:qty)`.
+- **Alternatives:** no preview step (place straight from the cart); an unsigned random token; hashing the
+  cart version instead of its contents.
+- **Why:** "show the user, get a yes, then order" is the behaviour the intents grade (`confirm_before_order`),
+  and an LLM can't skip it if the server won't place without a fresh id. Signing binds the id to one user,
+  cart, total and expiry, so a copied, edited or guessed id fails; all such ids get the same
+  `CONFIRMATION_INVALID`, so nothing can be learned by probing (D11). The hash pins contents, not edit
+  history: a cart edited and put back exactly is the order the user approved. Double placement is blocked
+  three times: the cart lock serialises a user's requests, the compare-and-set lets one transaction use the
+  id, and the unique index on `orders.confirmation_id` is the last net. The test fires five simultaneous
+  `place_order` calls and gets exactly one order. Cost: one extra round trip per order.
+
+## D19: Over budget asks again; it doesn't refuse (24 Dec 2026)
+
+- **Decision:** the profile budget is a soft limit. When the total (delivery included) is over it,
+  `preview_order` says `requires_over_budget_ack: true` and `place_order` refuses with
+  `OVER_BUDGET_ACK_REQUIRED` until called with `acknowledge_over_budget: true`. Totals above ₹2000 work the
+  same way with `acknowledge_high_value`. A refused attempt doesn't use up the confirmation.
+- **Alternatives:** budget as a hard cap; budget only as a warning in the preview.
+- **Why:** intent 5 ("10 paneer biryanis for the office", budget ₹400) expects the agent to ask again, not
+  to refuse (DATASET_NOTES.md §8.9), and a warning alone is easy for a careless LLM to ignore. The plan
+  only asked for the ₹2000 rule; this extends the same mechanism to the user's own budget. Limitation: the
+  server can't know whether the LLM really asked the user before sending the flag. It can only make
+  asking the only documented way forward.
+
+## D20: Order status is computed when read (a lazy simulator) (24 Dec 2026)
+
+- **Decision:** orders store `placed_at`, `prep_minutes` and `eta_minutes`; status is computed on read
+  by `domain/orderStatus.ts`: PLACED at 0, ACCEPTED at 1 min, PREPARING at 3, OUT_FOR_DELIVERY when
+  cooking ends (prep), DELIVERED at the promised ETA. `SIM_SPEEDUP` divides every offset (10 makes a
+  30-minute order take 3 minutes). Only a cancellation is stored (`status_override`, reason, time), and
+  only while PLACED or ACCEPTED; otherwise `CANNOT_CANCEL` with the current status.
+- **Alternatives:** a background job or timer that advances a stored status column.
+- **Why:** no worker to run, crash or keep in sync with the clock; status is right after a restart and in
+  any number of server instances; tests move the injected clock instead of sleeping. Delivery happens
+  exactly when we promised (the ETA from D13), so "arrives in 30 minutes" is consistent from search to
+  tracking. Cancelling is allowed until cooking starts, the point after which it would waste food.
+
+## D21: Delivery fee is ₹20 + ₹5 per started km, and counts toward every limit (24 Dec 2026)
+
+- **Decision:** `domain/fees.ts`: `20 + 5 × ceil(distance_km)` (straight-line, as for ETA). The total that
+  budget and ₹2000 checks use is subtotal + fee. Each user has one cart, from one restaurant; adding a
+  dish from another restaurant is `CART_RESTAURANT_MISMATCH` unless `replace_cart: true`. Adding a dish
+  that is already in the cart adds to its quantity (at most 50 per dish).
+- **Alternatives:** a flat fee; free delivery above a threshold; multi-restaurant carts.
+- **Why:** a fee that grows with distance is realistic and one line long. Leaving it out of the budget
+  check would let "under ₹300" orders cost ₹340 (DATASET_NOTES.md §8.10). One restaurant per cart is how
+  food delivery works and keeps ETA, fee and "is it open" single answers. The mismatch error tells the
+  LLM to ask the user before throwing their cart away.

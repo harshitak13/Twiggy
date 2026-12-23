@@ -5,6 +5,12 @@ import { createDb } from "./db/client.js";
 const config = loadConfig();
 const { db } = createDb();
 
-createApp({ db, jwtSecret: config.jwtSecret, now: config.now }).listen(config.port, () => {
+createApp({
+  db,
+  jwtSecret: config.jwtSecret,
+  confirmationSecret: config.confirmationSecret,
+  now: config.now,
+  simSpeedup: config.simSpeedup,
+}).listen(config.port, () => {
   console.log(`api listening on http://localhost:${config.port}`);
 });

@@ -10,6 +10,12 @@ export function minutesOfDayIST(now: Date): number {
   return (utcMinutes + IST_OFFSET_MIN) % MINUTES_PER_DAY;
 }
 
+/** "2026-12-23T13:04:00+05:30": an exact instant that a person in India reads correctly. */
+export function toISTString(date: Date): string {
+  const shifted = new Date(date.getTime() + IST_OFFSET_MIN * 60_000);
+  return shifted.toISOString().replace(/\.\d{3}Z$/, "+05:30");
+}
+
 /**
  * Open = not switched off for today (the dataset's is_open) AND inside today's window.
  * Opening minute counts as open and closing minute as closed. A window whose close is not

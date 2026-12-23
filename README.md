@@ -61,8 +61,17 @@ centre of the chosen city. An unknown city or allergen returns `400` with the va
 | `GET /api/cities` | none | cities and pickable localities |
 | `GET`, `PUT /api/profile` | Bearer | diet, allergens, budget, city, address |
 | `POST`, `GET /api/tokens`, `DELETE /api/tokens/:id` | Bearer | create (plaintext shown once), list, revoke API tokens |
-| `GET /api/orders/:id` | Bearer | one of your orders |
 | `GET /api/restaurants?query=&cuisine=&veg_only=&max_price=&min_rating=&max_eta_minutes=&spice_min=&spice_max=&open_now=&city=&limit=&offset=` | Bearer | search; your diet and allergens are always applied |
 | `GET /api/restaurants/:id/menu?query=&max_price=&spice_min=&spice_max=&include_ineligible=` | Bearer | menu; dishes you can't eat are hidden and counted |
+| `GET /api/cart`, `DELETE /api/cart` | Bearer | view the cart (totals, ETA, safety receipt per item), empty it |
+| `POST /api/cart/items` `{ dish_id, qty?, notes?, replace_cart? }` | Bearer | add a dish; refused with a code and `safe_alternatives` if you can't eat it |
+| `PATCH /api/cart/items/:dishId` `{ qty }`, `DELETE /api/cart/items/:dishId` | Bearer | set a quantity (0 removes), remove |
+| `POST /api/orders/preview` | Bearer | final summary plus a `confirmation_id` valid for 5 minutes, once |
+| `POST /api/orders` `{ confirmation_id, acknowledge_high_value?, acknowledge_over_budget? }` | Bearer | place the previewed order (201) |
+| `GET /api/orders`, `GET /api/orders/:id` | Bearer | your orders, newest first; one order with its status timeline |
+| `POST /api/orders/:id/cancel` `{ reason? }` | Bearer | cancel while PLACED or ACCEPTED |
+
+Refusals look like `{ "error": "ALLERGEN_CONFLICT", "message": "...", ... }`; the codes are listed in
+`packages/shared/src/checkout.ts`.
 
 `Bearer` accepts either a session JWT or a `tg_` API token. Another user's resources return `404`.

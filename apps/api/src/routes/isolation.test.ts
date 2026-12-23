@@ -7,8 +7,8 @@ import { signupUser, startTestApp, type TestApp } from "../test/harness.js";
 // confirm the id is real).
 //
 // Carts have no id in the API at all (each user has exactly one, found by user id), so there
-// is nothing to address across users. Cart and cancel-order checks will be added here when
-// those routes exist.
+// is nothing to address across users; the cart test below checks that one user's changes
+// never show up in another's cart. Confirmation ids across users: orders.routes.test.ts.
 
 let app: TestApp;
 let alice: string;
@@ -41,6 +41,10 @@ beforeAll(async () => {
       subtotal: 260,
       deliveryFee: 40,
       total: 300,
+      deliveryLat: 13,
+      deliveryLng: 77.6,
+      placedAt: new Date(),
+      prepMinutes: 10,
       etaMinutes: 30,
       confirmationId: confirmation!.id,
     })
@@ -76,4 +80,25 @@ test("Alice's token list doesn't include Bob's tokens", async () => {
 test("ids that aren't even UUIDs are 404 too, not 500", async () => {
   expect((await app.call("GET", "/api/orders/not-a-uuid", { token: alice })).status).toBe(404);
   expect((await app.call("DELETE", "/api/tokens/not-a-uuid", { token: alice })).status).toBe(404);
+});
+
+test("Alice cancelling Bob's order by id gets 404, and his order is untouched", async () => {
+  expect((await app.call("POST", `/api/orders/${bobOrderId}/cancel`, { token: alice, body: {} })).status).toBe(404);
+  const bobs = await app.call<{ status: string }>("GET", `/api/orders/${bobOrderId}`, { token: bob });
+  expect(bobs.body.status).not.toBe("CANCELLED");
+});
+
+test("Alice's order list doesn't include Bob's order", async () => {
+  const list = await app.call<{ orders: unknown[] }>("GET", "/api/orders", { token: alice });
+  expect(list.body.orders).toEqual([]);
+});
+
+test("each user's cart is their own", async () => {
+  await app.call("POST", "/api/cart/items", { token: bob, body: { dish_id: "D0001" } });
+  const alices = await app.call<{ items: unknown[] }>("GET", "/api/cart", { token: alice });
+  expect(alices.body.items).toEqual([]);
+  // Clearing Alice's cart doesn't touch Bob's.
+  await app.call("DELETE", "/api/cart", { token: alice });
+  const bobs = await app.call<{ items: unknown[] }>("GET", "/api/cart", { token: bob });
+  expect(bobs.body.items).toHaveLength(1);
 });
