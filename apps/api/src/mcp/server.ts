@@ -13,6 +13,7 @@ import {
   SearchFilters,
   SearchOutput,
   UpdateCartItemInput,
+  UsualsOutput,
 } from "@twiggy/shared";
 import type { Db } from "../db/client.js";
 import { HIGH_VALUE_THRESHOLD } from "../guardrails/policy.js";
@@ -21,6 +22,7 @@ import { getMenu, searchRestaurants } from "../services/catalog.service.js";
 import { placeOrder, previewOrder, type CheckoutSettings } from "../services/checkout.service.js";
 import { cancelOrder, trackLatestOrder, trackOrder } from "../services/order.service.js";
 import { deliverTo, getProfile } from "../services/profile.service.js";
+import { getUsuals } from "../services/usuals.service.js";
 import { runTool, type ToolContext } from "./result.js";
 
 // The MCP server. One is built per HTTP request for one authenticated user (see routes.ts), and
@@ -44,6 +46,7 @@ Workflow: search_restaurants -> get_menu -> add_to_cart -> preview_order -> show
 ${PROFILE_ENFORCED}
 Totals above ₹${HIGH_VALUE_THRESHOLD}, or over the user's budget, need the user to re-confirm the amount before you pass acknowledge_high_value / acknowledge_over_budget.
 ${UNTRUSTED}
+For "the usual" or "same as last time", call get_usuals: it only offers dishes the user's current profile allows.
 If a request is vague, ask one clarifying question instead of guessing. If nothing suitable exists, say so and offer an alternative.`;
 
 const ORDER_FOOD_WORKFLOW = `You are ordering food for the user through the Twiggy tools. Follow these steps:
@@ -274,6 +277,31 @@ export function buildMcpServer(deps: McpDeps & { userId: string }): McpServer {
       runTool(ctx, "cancel_order", args, async () => {
         const data = await cancelOrder(db, userId, args.order_id, args.reason, now(), settings.simSpeedup);
         return { data, summary: orderSummary(data) };
+      }),
+  );
+
+  server.registerTool(
+    "get_usuals",
+    {
+      title: "The user's usual orders",
+      description:
+        "The user's own top restaurants and dishes from their past orders, ranked by how often and how recently they " +
+        "ordered them, with today's prices. Use it for \"the usual\", \"same as last time\", or to greet a returning user. " +
+        "Dishes are re-checked against the user's CURRENT diet and allergies: any that now conflict are in " +
+        "removed_for_profile, never in suggestion; tell the user why they're gone. Read-only: offering a usual still " +
+        "goes through add_to_cart, preview_order and the user's yes.",
+      inputSchema: z.object({}),
+      outputSchema: UsualsOutput,
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    (args) =>
+      runTool(ctx, "get_usuals", args, async () => {
+        const data = await getUsuals(db, userId, now());
+        const offer = data.suggestion
+          ? `Usual: ${data.suggestion.items.map((i) => `${i.name} ×${i.qty}`).join(", ")} from ${data.suggestion.restaurant_name}, ₹${data.suggestion.subtotal} before delivery.`
+          : "No usual to offer right now.";
+        const removed = data.removed_for_profile.length > 0 ? ` ${data.removed_for_profile.length} past dish(es) left out for the profile.` : "";
+        return { data, summary: `${data.orders_considered} past order(s). ${offer}${removed}` };
       }),
   );
 

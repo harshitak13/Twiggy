@@ -83,7 +83,7 @@ describe("auth", () => {
 });
 
 describe("discovery", () => {
-  test("ten tools with schemas and annotations; no tool takes a user id", async () => {
+  test("eleven tools with schemas and annotations; no tool takes a user id", async () => {
     const client = await connect(await vegPeanutUser());
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual([
@@ -91,6 +91,7 @@ describe("discovery", () => {
       "cancel_order",
       "get_menu",
       "get_profile",
+      "get_usuals",
       "place_order",
       "preview_order",
       "search_restaurants",
@@ -216,6 +217,71 @@ describe("refusals are structured so any LLM can recover", () => {
     expect(refusal(await call(bob, "cancel_order", { order_id: orderId }))).toMatchObject({ code: "not_found" });
     await alice.close();
     await bob.close();
+  });
+});
+
+describe("get_usuals", () => {
+  /** Adds the dishes, previews and places through MCP, as any client would. */
+  async function order(client: Client, items: Array<[dishId: string, qty: number]>) {
+    for (const [dish_id, qty] of items) await call(client, "add_to_cart", { dish_id, qty });
+    const id = (await call(client, "preview_order")).structuredContent!.confirmation_id as string;
+    expect((await call(client, "place_order", { confirmation_id: id })).isError).toBeFalsy();
+  }
+
+  test("a new user has no usual", async () => {
+    const client = await connect(await vegPeanutUser());
+    expect((await call(client, "get_usuals")).structuredContent).toMatchObject({ orders_considered: 0, suggestion: null, dishes: [] });
+    await client.close();
+  });
+
+  test("ranks past dishes, then drops one the profile now rules out and says why", async () => {
+    const token = await evalUser(app, { diet: "veg", city: "Bengaluru" });
+    const client = await connect(token);
+    await order(client, [["D0001", 1], ["D0002", 2]]); // Masala Dosa, Groundnut Chutney Dosa (peanut)
+    await order(client, [["D0001", 1]]);
+
+    const before = (await call(client, "get_usuals")).structuredContent!;
+    expect(before).toMatchObject({
+      orders_considered: 2,
+      restaurants: [{ id: "R001", orders: 2, is_open: true }],
+      suggestion: {
+        restaurant_id: "R001",
+        items: [
+          { dish_id: "D0001", qty: 1, price: 120, line_total: 120 },
+          { dish_id: "D0002", qty: 2, price: 150, line_total: 300 },
+        ],
+        subtotal: 420,
+      },
+      removed_for_profile: [],
+    });
+
+    // The user develops a peanut allergy. The REST profile route takes the same tg_ token.
+    expect((await app.call("PUT", "/api/profile", { token, body: { allergens: ["peanut"] } })).status).toBe(200);
+
+    const after = (await call(client, "get_usuals")).structuredContent!;
+    expect(after).toMatchObject({
+      suggestion: { items: [{ dish_id: "D0001" }], subtotal: 120 },
+      removed_for_profile: [{ dish_id: "D0002", code: "ALLERGEN_CONFLICT", detail: expect.stringMatching(/peanut/) }],
+      next_step: expect.stringMatching(/left out/),
+    });
+    expect((after.dishes as Array<{ dish_id: string }>).map((d) => d.dish_id)).toEqual(["D0001"]);
+    await client.close();
+  });
+
+  test("a usual from a restaurant that's closed now is listed but not suggested", async () => {
+    const client = await connect(await evalUser(app, { diet: "veg", city: "Bengaluru" }));
+    await order(client, [["D0004", 1]]); // Idli Sambar at R001 (10:00-23:00)
+    app.setNow(new Date("2026-12-23T23:30:00+05:30"));
+    try {
+      expect((await call(client, "get_usuals")).structuredContent).toMatchObject({
+        restaurants: [{ id: "R001", is_open: false }],
+        dishes: [{ dish_id: "D0004", orderable_now: false, not_orderable_reason: expect.stringMatching(/closed/) }],
+        suggestion: null,
+      });
+    } finally {
+      app.advanceTo(0);
+    }
+    await client.close();
   });
 });
 

@@ -144,6 +144,8 @@ export async function startTestApp(): Promise<TestApp> {
     simSpeedup: 1,
     trustProxy: 0,
     corsOrigins: [TEST_WEB_ORIGIN],
+    // Fast, so the order-stream tests take milliseconds, not seconds.
+    orderStreamTiming: { checkMs: 20, heartbeatMs: 50 },
   }).listen(0);
   const { port } = server.address() as AddressInfo;
   const baseUrl = `http://localhost:${port}`;

@@ -1,11 +1,21 @@
-import type { ProfileOutput } from "@twiggy/shared";
+import type { ProfileOutput, UsualsOutput } from "@twiggy/shared";
 import type { Decision } from "./chatMessage";
 import type { Slots } from "./intent";
 
 // Genie's system prompt. It guides the model, but nothing safety-critical depends on it: every
 // guardrail is enforced by the API (and the yes-gate in lib/confirmGate.ts) whatever the model does.
 
-export function genieInstructions(profile: ProfileOutput | null, decision: Decision, slots: Slots | null): string {
+export type PromptInput = {
+  profile: ProfileOutput | null;
+  decision: Decision;
+  slots: Slots | null;
+  // get_usuals, when this turn looked it up (lib/intent.ts wantsUsuals).
+  usuals: UsualsOutput | null;
+  // The usual Genie offered in its previous message, if it did.
+  offeredUsual: UsualsOutput["suggestion"];
+};
+
+export function genieInstructions({ profile, decision, slots, usuals, offeredUsual }: PromptInput): string {
   const who = profile
     ? `The user is ${profile.diet}; allergies: ${profile.allergens.join(", ") || "none"}; city: ${profile.city}; ` +
       `delivery to: ${profile.deliver_to}; budget per order: ${profile.budget === null ? "none set" : `₹${profile.budget}`}. ` +
@@ -43,7 +53,40 @@ The server already applies this profile to every search, menu, cart and order. N
   Use dish names and prices, never ids.
 
 ## This turn
-${decision.action === "ask"
-  ? `Ask exactly ONE question (${decision.reason}): a single sentence with a single question mark, in the user's language, offering 2-3 cuisines or dish types as examples (no specific dish or restaurant names: you have not searched). No greeting or rhetorical question before it.`
-  : `Act now; do not ask clarifying questions (${decision.reason}).${slots ? ` What the user wants: ${JSON.stringify(slots)}` : ""}`}`;
+${thisTurn({ decision, slots, usuals, offeredUsual })}`;
+}
+
+function thisTurn({ decision, slots, usuals, offeredUsual }: Omit<PromptInput, "profile">): string {
+  // Past dishes the CURRENT profile rules out: the user should hear why their usual changed.
+  const removed = usuals?.removed_for_profile ?? [];
+  const sayRemoved =
+    removed.length > 0
+      ? ` Before the offer, one short sentence on which past dish you left out and why: ${removed.map((r) => r.detail).join(" ")}`
+      : "";
+
+  if (decision.offersUsual && usuals?.suggestion) {
+    return (
+      `Offer the user's usual as ONE question, in their language, in exactly this form: ` +
+      `"Your usual from <restaurant>: <dish> ×<qty>, <dish> ×<qty>, ₹<subtotal>?" (₹ is before delivery). A short hello first is fine.` +
+      `${sayRemoved} Nothing goes in the cart until the user says yes.\n` +
+      `The usual: ${JSON.stringify(usuals.suggestion)}`
+    );
+  }
+  if (decision.action === "ask") {
+    const unavailable =
+      usuals && usuals.orders_considered > 0
+        ? ` First say in a few words that their usual isn't available right now${usuals.restaurants[0] && !usuals.restaurants[0].is_open ? ` (${usuals.restaurants[0].name} is closed)` : ""}.${sayRemoved}`
+        : "";
+    return (
+      `Ask exactly ONE question (${decision.reason}): a single sentence with a single question mark, in the user's language, ` +
+      `offering 2-3 cuisines or dish types as examples (no specific dish or restaurant names: you have not searched). ` +
+      `No greeting or rhetorical question before it.${unavailable}`
+    );
+  }
+
+  const accepted = offeredUsual
+    ? `\nIn your last message you offered the user's usual: ${JSON.stringify(offeredUsual)}. If they accepted it, add_to_cart ` +
+      `each item with exactly these dish ids and quantities, then preview_order and show it. If they changed something, apply the change.`
+    : "";
+  return `Act now; do not ask clarifying questions (${decision.reason}).${slots ? ` What the user wants: ${JSON.stringify(slots)}` : ""}${accepted}`;
 }

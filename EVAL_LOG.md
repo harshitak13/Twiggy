@@ -98,3 +98,19 @@ One entry per eval failure. Newest at the bottom.
 - **Proposed fix:** carry the extracted `slots.budget` in the turn metadata and let the yes-gate treat it
   like the profile budget (state the total and the limit before the yes). Not done yet.
 - **Before / after:** 0/2 runs.
+
+## E8: An "ask" turn after earlier tool calls ended with no reply at all (24 Dec 2026)
+
+- **Intent:** real conversation, a returning user with a new peanut allergy: "my usual please". The
+  decision was right: ask, offering the usual from Chaat Hub 1.
+- **What went wrong:** the reply was empty, and the browser got "An error occurred." The server log
+  (added in this fix) showed `AI_ToolChoiceViolationError`: with `toolChoice: "none"`, Flash-Lite still
+  called `add_to_cart` (D0005, qty 2), copying the tool calls earlier in the conversation. The SDK
+  rejected the call, which is the guard working, but it fails the whole turn.
+- **Root cause:** forbidding tools doesn't stop a model that can see tool declarations and past tool
+  calls. `activeTools: []` didn't help, because the SDK keeps sending tools that appear in the history.
+  The first "I'm hungry" turns never had tool history, so Prompt 9's tests didn't catch it.
+- **Fix:** an ask turn now gets no tools and only the text parts of the conversation (`textOnly()` in
+  `lib/agent.ts`), so there is nothing to call. Stream errors are logged server-side.
+- **Before / after:** 0/3 replies to "my usual please" after tool history -> 1/1 at once, plus e2e 9
+  ("hi" with history), e2e 4 ("I'm hungry") and e2e 5 (hostile model) passing.

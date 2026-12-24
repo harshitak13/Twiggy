@@ -30,13 +30,16 @@ pnpm --filter web dev                         # http://localhost:3000: sign up, 
 
 Signing up creates an MCP token for you on the server; the browser only ever holds an encrypted,
 httpOnly session cookie (DECISIONS.md D25). Genie calls the API's `/mcp` with that token: the same
-tools and guardrails any MCP client gets, plus its own ask-vs-act rule and yes-gate (D27).
+tools and guardrails any MCP client gets, plus its own ask-vs-act rule and yes-gate (D27). Once an
+order is placed, its status is pushed into the chat live (D28). Returning users are offered their usual,
+re-checked against today's profile (D29).
 
 Scripted Genie conversations (real LLM, local in-memory API, never Neon):
 
 ```sh
-pnpm --filter api local      # full dataset in PGlite, clock pinned at 13:00 IST, http://localhost:4100
-pnpm --filter web test:e2e   # 8 conversations. E2E_MODEL=google:gemini-3.5-flash-lite picks the model,
+pnpm --filter api local      # full dataset in PGlite, clock starts at 13:00 IST, http://localhost:4100
+                             # (SIM_SPEEDUP=20 for demos: an order is delivered in about 2 minutes)
+pnpm --filter web test:e2e   # 9 conversations. E2E_MODEL=google:gemini-3.5-flash-lite picks the model,
                              # E2E_VERBOSE=1 prints transcripts, E2E_PAUSE_MS spaces tests for free tiers
 ```
 
@@ -85,6 +88,7 @@ The MCP server is at `http://localhost:4000/mcp` (Streamable HTTP, stateless). E
 | `add_to_cart`, `update_cart_item`, `view_cart` | build the cart; unsafe dishes are refused with `safe_alternatives` |
 | `preview_order` -> `place_order` | summary + `confirmation_id`, then place after the user says yes |
 | `track_order`, `cancel_order` | status timeline; cancel before cooking starts |
+| `get_usuals` | the user's top restaurants and dishes by frequency and recency, re-checked against today's profile |
 | `get_profile` | the profile the server enforces (read-only); also the resource `profile://me` |
 
 There is also a prompt, `order_food`, with the safe ordering workflow. Refusals come back with
@@ -160,6 +164,7 @@ claude mcp add --transport http twiggy http://localhost:4000/mcp --header "Autho
 | `POST /api/orders/preview` | Bearer | final summary plus a `confirmation_id` valid for 5 minutes, once |
 | `POST /api/orders` `{ confirmation_id, acknowledge_high_value?, acknowledge_over_budget? }` | Bearer | place the previewed order (201) |
 | `GET /api/orders`, `GET /api/orders/:id` | Bearer | your orders, newest first; one order with its status timeline |
+| `GET /api/orders/:id/stream` | Bearer | live status as Server-Sent Events: `event: status` on every change, a heartbeat every 15 s, closed at DELIVERED or CANCELLED |
 | `POST /api/orders/:id/cancel` `{ reason? }` | Bearer | cancel while PLACED or ACCEPTED |
 
 Refusals look like `{ "error": "ALLERGEN_CONFLICT", "message": "...", ... }`; the codes are listed in

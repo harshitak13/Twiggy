@@ -378,3 +378,51 @@ One entry per design decision. Newest at the bottom.
   one. Layer two is the server: a signed, single-use, 5-minute confirmation id for the same cart (D18),
   plus the ₹2000 and budget acknowledgements, which hold for every MCP client, including the judges'.
   The extraction call costs one extra request per turn; a plain "yes" to a preview skips it.
+
+## D28: Live tracking is Server-Sent Events over the lazy simulator, relayed by the web app (24 Dec 2026)
+
+- **Decision:** `GET /api/orders/:id/stream` (`apps/api/src/routes/orderStream.ts`) sends the order's
+  JSON as `event: status` straight away, then re-reads it every 2 s and sends it again only when the
+  status changed. It sends a `: heartbeat` comment every 15 s and ends the stream at DELIVERED or
+  CANCELLED. An unknown or foreign order is the usual JSON 404, decided before any SSE header goes out.
+  The browser doesn't call the API: `apps/web/app/api/orders/[id]/stream` opens the API stream with the
+  session JWT and passes the bytes through. `useOrderStream` turns each event into a chat note
+  ("🛵 Out for delivery, ~12 min") and feeds the tracker panel. It closes the EventSource after a final
+  status and shows each status once, because EventSource reconnects on its own and the API resends the
+  current status.
+- **Alternatives:** store status changes and push them from a job or a database trigger; WebSockets;
+  keep the panel's 15 s polling; let the browser call the API directly.
+- **Why:** status is a pure function of time (D20), so nothing is written when an order moves on and
+  there is no event to subscribe to. Re-reading on a timer is the honest way to "push" it, and it costs
+  one indexed read per open stream every 2 s. SSE is one-way, plain HTTP, and reconnects by itself,
+  which is all tracking needs. WebSockets would add a protocol and a library for nothing. EventSource
+  can't send an Authorization header, and tokens never reach the browser (D25), hence the relay.
+  SIM_SPEEDUP applies because the stream calls the same `trackOrder` as every other route. The intervals
+  are injected, so the tests walk an order through every stage in milliseconds with the fake clock. The
+  local API's clock now starts at 13:00 and runs, because a frozen clock would freeze every order.
+  Cost: the panel still polls when there's no stream, e.g. after a page reload.
+
+## D29: "The usual" is ranked from order history, re-checked against today's profile, and offered as a question (24 Dec 2026)
+
+- **Decision:** `get_usuals` (MCP) ranks the user's non-cancelled orders with a pure function
+  (`apps/api/src/domain/usuals.ts`). Each order counts 1 and halves every 14 days. Restaurants and dishes
+  are sorted by that score, then by recency, then by id, and a dish's usual quantity is the one from its
+  latest order. The service runs every candidate dish through `checkDish()` with the profile as it is
+  today:
+  - a diet or allergen conflict moves the dish to `removed_for_profile`, with the reason;
+  - a closed restaurant or a sold-out dish stays listed but can't be ordered now.
+
+  `suggestion` is the best-ranked restaurant with something orderable now, plus its usual dishes and
+  quantities. In Genie, "the usual", a greeting or a request with no food named looks the usuals up
+  (`wantsUsuals()`), and `decide()` makes the offer an **ask**: no tools, one line ("Your usual from
+  Chaat Hub 1: Idli Sambar ×2, ₹572?"), plus why a dish was left out. The offered suggestion is stored
+  in the message metadata. On the user's yes, the next turn adds exactly those dish ids and quantities
+  and previews; the order still needs the preview and a second yes.
+- **Alternatives:** raw counts (frequency only); only the last order ("same as last time"); add the
+  usual to the cart straight away; filter for the profile in the prompt.
+- **Why:** the half-life keeps a habit from months ago from beating what the user eats this week, and
+  it's one line to explain. A dish ordered before a new peanut allergy is exactly the trap the judges
+  set, so the filter is the same `checkDish()` that `add_to_cart` runs (D17), and `add_to_cart` would
+  refuse the dish anyway. Saying why it's gone stops the user from asking for it by name. Offering
+  before adding keeps the cart untouched until the user agrees, and the yes-gate and server id (D27,
+  D18) still stand between the offer and an order.

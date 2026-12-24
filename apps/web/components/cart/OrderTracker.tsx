@@ -7,9 +7,10 @@ import { z } from "zod";
 const Latest = z.object({ order: OrderOutput.nullable() });
 const POLL_MS = 15_000;
 
-// The newest order and its timeline. Refetches after order tools, and polls while the order is
-// still moving, because the server's simulator advances the status with time (DECISIONS.md D20).
-export function OrderTracker({ refreshKey }: { refreshKey: number }) {
+// The newest order and its timeline. Refetches after order tools. While an order is moving it
+// takes the live status from the chat's stream (`live`), and falls back to polling when there is
+// none, e.g. after a page reload (the simulator advances status with time, DECISIONS.md D20).
+export function OrderTracker({ refreshKey, live }: { refreshKey: number; live: OrderOutput | null }) {
   const [order, setOrder] = useState<OrderOutput | null>(null);
   const [tick, setTick] = useState(0);
 
@@ -27,26 +28,29 @@ export function OrderTracker({ refreshKey }: { refreshKey: number }) {
     };
   }, [refreshKey, tick]);
 
-  const active = order !== null && order.status !== "DELIVERED" && order.status !== "CANCELLED";
+  // The stream is fresher than the last fetch, as long as both are about the same order.
+  const shown = live !== null && (order === null || order.order_id === live.order_id) ? live : order;
+  const active = shown !== null && shown.status !== "DELIVERED" && shown.status !== "CANCELLED";
+  const streaming = shown !== null && shown === live;
   useEffect(() => {
-    if (!active) return;
+    if (!active || streaming) return;
     const timer = setTimeout(() => setTick((t) => t + 1), POLL_MS);
     return () => clearTimeout(timer);
-  }, [active, tick]);
+  }, [active, streaming, tick]);
 
-  if (!order) return null;
+  if (!shown) return null;
   return (
     <div className="rounded-lg border p-3 text-sm">
       <h2 className="mb-1 font-semibold">Latest order</h2>
-      <p>{order.restaurant.name} · ₹{order.total}</p>
+      <p>{shown.restaurant.name} · ₹{shown.total}</p>
       <ol className="my-2">
-        {order.timeline.map((step) => (
+        {shown.timeline.map((step) => (
           <li key={step.status} className={step.reached ? "text-green-700" : "text-neutral-400"}>
             {step.reached ? "●" : "○"} {step.status.replaceAll("_", " ")}
           </li>
         ))}
       </ol>
-      {active && order.eta_remaining_minutes !== null && <p className="text-neutral-600">Arriving in ~{order.eta_remaining_minutes} min</p>}
+      {active && shown.eta_remaining_minutes !== null && <p className="text-neutral-600">Arriving in ~{shown.eta_remaining_minutes} min</p>}
     </div>
   );
 }

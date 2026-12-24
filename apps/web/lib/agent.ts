@@ -1,11 +1,11 @@
 import { createMCPClient, type MCPClient } from "@ai-sdk/mcp";
-import { ProfileOutput } from "@twiggy/shared";
+import { ProfileOutput, UsualsOutput } from "@twiggy/shared";
 import { convertToModelMessages, generateText, isStepCount, Output, streamText, toUIMessageStream, type LanguageModel, type Tool, type UIMessageChunk } from "ai";
 import { z } from "zod";
 import type { Decision, GenieMessage, GenieMetadata } from "./chatMessage";
 import { checkPlace, classifyReply, conversationState, lastExchange, nextState, type GateState } from "./confirmGate";
 import { genieInstructions } from "./genie-prompt";
-import { decide, extractSlots, foodSignal, type Slots } from "./intent";
+import { decide, extractSlots, wantsUsuals, type Slots } from "./intent";
 import { readToolResult } from "./toolResult";
 
 // One Genie turn. The tools come from the API's /mcp, called with the user's own tg_ token: the
@@ -30,7 +30,11 @@ export async function runGenieTurn({ messages, mcpUrl, mcpToken, model }: GenieT
     const profile = await loadProfile(client);
     let gate = conversationState(messages);
     const { userText, assistantText } = lastExchange(messages);
-    const { decision, slots } = await decideTurn(client, model, messages, gate, userText);
+    const { decision, slots, usuals } = await decideTurn(client, model, messages, gate, userText);
+    // The usual Genie offered last turn, if any: on a yes, this turn adds exactly that.
+    const offeredUsual = messages.findLast((m) => m.role === "assistant")?.metadata?.offeredUsual ?? null;
+    // ...and the one offered this turn, remembered in this message's metadata for the next.
+    const metadata: GenieMetadata = decision.offersUsual && usuals?.suggestion ? { decision, offeredUsual: usuals.suggestion } : { decision };
 
     const latencyMs: Record<string, number> = {};
     const tools: Record<string, Tool> = {};
@@ -53,24 +57,33 @@ export async function runGenieTurn({ messages, mcpUrl, mcpToken, model }: GenieT
       };
     }
 
+    // An "ask" turn may only talk, and that is enforced here, not left to the prompt: the model gets
+    // no tools and only the text of the conversation. Forbidding tools (toolChoice "none") wasn't
+    // enough: a model that sees earlier tool calls may call one anyway, and the SDK then fails the
+    // whole turn with ToolChoiceViolationError and no reply at all (EVAL_LOG.md E8).
+    const asking = decision.action === "ask";
     const result = streamText({
       model,
-      instructions: genieInstructions(profile, decision, slots),
-      messages: await convertToModelMessages(messages, { tools, ignoreIncompleteToolCalls: true }),
-      tools,
-      // An "ask" turn may only talk: the question is enforced here, not left to the prompt.
-      toolChoice: decision.action === "ask" ? "none" : "auto",
+      instructions: genieInstructions({ profile, decision, slots, usuals, offeredUsual }),
+      messages: asking
+        ? await convertToModelMessages(textOnly(messages))
+        : await convertToModelMessages(messages, { tools, ignoreIncompleteToolCalls: true }),
+      tools: asking ? {} : tools,
       stopWhen: isStepCount(MAX_STEPS),
       onEnd: () => client.close(),
-      onError: () => client.close(),
+      onError: ({ error }) => {
+        // The browser only sees "An error occurred."; the cause belongs in the server log.
+        console.error("Genie stream failed:", error);
+        return client.close();
+      },
     });
 
     return toUIMessageStream({
       stream: result.stream,
       originalMessages: messages,
       messageMetadata: ({ part }): GenieMetadata | undefined => {
-        if (part.type === "start") return { decision };
-        if (part.type === "finish-step" || part.type === "finish") return { decision, toolLatencyMs: { ...latencyMs } };
+        if (part.type === "start") return metadata;
+        if (part.type === "finish-step" || part.type === "finish") return { ...metadata, toolLatencyMs: { ...latencyMs } };
         return undefined;
       },
     });
@@ -78,6 +91,13 @@ export async function runGenieTurn({ messages, mcpUrl, mcpToken, model }: GenieT
     await client.close();
     throw error;
   }
+}
+
+/** The conversation without tool calls and results: what an "ask" turn's model sees. */
+function textOnly(messages: GenieMessage[]): GenieMessage[] {
+  return messages
+    .map((m) => ({ ...m, parts: m.parts.filter((part) => part.type === "text") }))
+    .filter((m) => m.parts.length > 0);
 }
 
 /** The profile summary for the prompt, through the MCP get_profile tool like any other client. */
@@ -93,23 +113,24 @@ async function decideTurn(
   messages: GenieMessage[],
   gate: GateState,
   userText: string,
-): Promise<{ decision: Decision; slots: Slots | null }> {
+): Promise<{ decision: Decision; slots: Slots | null; usuals: UsualsOutput | null }> {
   // A plain yes to a preview needs no extraction call.
   if (gate.stage === "PREVIEWED" && classifyReply(userText) === "yes") {
-    return { decision: { action: "act", reason: "reply to the order preview" }, slots: null };
+    return { decision: { action: "act", reason: "reply to the order preview" }, slots: null, usuals: null };
   }
   const previous = messages.findLast((m) => m.role === "assistant");
   const justAskedQuestion = previous?.metadata?.decision?.action === "ask";
   const slots = await extractSlots(model, messages);
-  // Order history only matters for a vague request, so it's only looked up then.
-  const vague = slots.kind === "food_request" && !foodSignal(slots.food) && !slots.restaurant;
-  const hasOrderHistory = vague ? await hasPastOrder(client) : false;
-  return { decision: decide(slots, { justAskedQuestion, hasOrderHistory }), slots };
+  // The usuals only matter for "the usual", a greeting or a vague request, so they're only looked up then.
+  const usuals = wantsUsuals(slots) ? await loadUsuals(client) : null;
+  return { decision: decide(slots, { justAskedQuestion, usuals }), slots, usuals };
 }
 
-async function hasPastOrder(client: MCPClient): Promise<boolean> {
-  // track_order without an id returns the latest order, or not_found.
-  return readToolResult(await client.callTool({ name: "track_order", arguments: {} })).status === "ok";
+/** The user's usuals through the MCP get_usuals tool, already re-checked against today's profile. */
+async function loadUsuals(client: MCPClient): Promise<UsualsOutput | null> {
+  const outcome = readToolResult(await client.callTool({ name: "get_usuals", arguments: {} }));
+  const parsed = UsualsOutput.safeParse(outcome.status === "ok" ? outcome.data : null);
+  return parsed.success ? parsed.data : null;
 }
 
 /** place_order behind the yes-gate. A refusal is returned in the same shape as a server refusal. */

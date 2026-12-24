@@ -13,4 +13,4 @@ export {
   PlaceOrderInput,
   CancelOrderInput,
 } from "./checkout.ts";
-export { SearchOutput, MenuOutput, CartOutput, PreviewOutput, OrderOutput, ProfileOutput } from "./outputs.ts";
+export { SearchOutput, MenuOutput, CartOutput, PreviewOutput, OrderOutput, ProfileOutput, UsualsOutput } from "./outputs.ts";

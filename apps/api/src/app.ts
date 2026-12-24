@@ -12,6 +12,7 @@ import { catalogRoutes } from "./routes/catalog.routes.js";
 import { cartRoutes } from "./routes/cart.routes.js";
 import { orderRoutes } from "./routes/orders.routes.js";
 import { mcpRoutes } from "./mcp/routes.js";
+import { STREAM_TIMING, type StreamTiming } from "./routes/orderStream.js";
 
 export type AppDeps = {
   db: Db;
@@ -27,11 +28,22 @@ export type AppDeps = {
   trustProxy: number;
   // Browser origins allowed by CORS.
   corsOrigins: string[];
+  // How often the order stream re-reads the status and sends a heartbeat. Tests shorten it.
+  orderStreamTiming?: StreamTiming;
 };
 
 // The app is built separately from index.ts so tests can mount it on a random port with an
 // in-memory database, without starting the real server.
-export function createApp({ db, jwtSecret, confirmationSecret, now, simSpeedup, trustProxy, corsOrigins }: AppDeps) {
+export function createApp({
+  db,
+  jwtSecret,
+  confirmationSecret,
+  now,
+  simSpeedup,
+  trustProxy,
+  corsOrigins,
+  orderStreamTiming = STREAM_TIMING,
+}: AppDeps) {
   const app = express();
   // Behind Render/Railway the TCP peer is their proxy; this makes req.ip the real client (rate limits).
   app.set("trust proxy", trustProxy);
@@ -57,7 +69,7 @@ export function createApp({ db, jwtSecret, confirmationSecret, now, simSpeedup, 
   app.use("/api/tokens", auth, tokenRoutes(db));
   app.use("/api/restaurants", auth, catalogRoutes(db, now));
   app.use("/api/cart", auth, cartRoutes(db, now));
-  app.use("/api/orders", auth, orderRoutes(db, now, { confirmationSecret, simSpeedup }));
+  app.use("/api/orders", auth, orderRoutes(db, now, { confirmationSecret, simSpeedup }, orderStreamTiming));
 
   // The remote MCP server: the same services, as tools. Its own auth (API tokens only, 401 with
   // WWW-Authenticate), because MCP clients expect that exact behaviour.

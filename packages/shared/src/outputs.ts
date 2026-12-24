@@ -175,9 +175,58 @@ export const ProfileOutput = z.object({
   high_value_threshold: Money,
 });
 
+const UsualItem = z.object({
+  dish_id: z.string(),
+  name: z.string(),
+  qty: z.number().int().describe("The quantity in the user's most recent order of this dish"),
+  price: Money.describe("Today's price"),
+  line_total: Money,
+});
+
+export const UsualsOutput = z.object({
+  orders_considered: z.number().int().describe("Past orders ranked (cancelled ones don't count)"),
+  restaurants: z.array(
+    z.object({
+      id: z.string(),
+      name: z.string(),
+      orders: z.number().int(),
+      last_ordered_at: z.string(),
+      is_open: z.boolean(),
+    }),
+  ),
+  dishes: z.array(
+    z.object({
+      dish_id: z.string(),
+      name: z.string(),
+      restaurant_id: z.string(),
+      restaurant_name: z.string(),
+      times_ordered: z.number().int(),
+      usual_qty: z.number().int(),
+      last_ordered_at: z.string(),
+      price: Money.describe("Today's price"),
+      orderable_now: z.boolean(),
+      not_orderable_reason: z.string().nullable().describe("Closed now, unavailable, or out of the delivery area"),
+    }),
+  ),
+  removed_for_profile: z
+    .array(z.object({ dish_id: z.string(), name: z.string(), restaurant_name: z.string(), code: z.string(), detail: z.string() }))
+    .describe("Past dishes the user's CURRENT diet or allergies rule out. Never offer them; tell the user why they're gone."),
+  suggestion: z
+    .object({
+      restaurant_id: z.string(),
+      restaurant_name: z.string(),
+      items: z.array(UsualItem),
+      subtotal: Money.describe("Items only; preview_order adds delivery"),
+    })
+    .nullable()
+    .describe("The usual to offer: the top restaurant open now, with the user's safe, orderable dishes from it"),
+  next_step: z.string(),
+});
+
 export type SearchOutput = z.infer<typeof SearchOutput>;
 export type MenuOutput = z.infer<typeof MenuOutput>;
 export type CartOutput = z.infer<typeof CartOutput>;
 export type PreviewOutput = z.infer<typeof PreviewOutput>;
 export type OrderOutput = z.infer<typeof OrderOutput>;
 export type ProfileOutput = z.infer<typeof ProfileOutput>;
+export type UsualsOutput = z.infer<typeof UsualsOutput>;

@@ -1,3 +1,4 @@
+import type { UsualsOutput } from "@twiggy/shared";
 import { generateText, Output, type LanguageModel } from "ai";
 import { z } from "zod";
 import type { Decision, GenieMessage } from "./chatMessage";
@@ -9,8 +10,13 @@ import { textOf } from "./confirmGate";
 
 export const Slots = z.object({
   kind: z
-    .enum(["food_request", "cart_edit", "confirmation", "order_status", "other"])
-    .describe("What the latest user message is: a new food request, an edit of the cart, a yes/no to a preview, tracking or cancelling, or anything else"),
+    .enum(["food_request", "cart_edit", "confirmation", "order_status", "greeting", "other"])
+    .describe(
+      "What the latest user message is: a new food request, an edit of the cart, a yes/no to a question or preview, tracking or cancelling, a bare greeting ('hi', 'namaste'), or anything else",
+    ),
+  wants_usual: z
+    .boolean()
+    .describe("true if the user asks for their usual or a past order again: 'the usual', 'same as last time', 'something like last time', 'jo pichli baar mangaya tha'"),
   food: z
     .string()
     .nullable()
@@ -32,7 +38,8 @@ export type Slots = z.infer<typeof Slots>;
 export type DecisionContext = {
   // Genie's previous message was a clarifying question (its decision was "ask").
   justAskedQuestion: boolean;
-  hasOrderHistory: boolean;
+  // The user's usuals (get_usuals), looked up only when wantsUsuals(slots) is true; otherwise null.
+  usuals: UsualsOutput | null;
 };
 
 // Words that name no food at all. Small models fill the food slot with them ("I'm hungry" ->
@@ -44,14 +51,29 @@ export function foodSignal(food: string | null): string | null {
   return cleaned === "" || NO_FOOD.test(cleaned) ? null : cleaned;
 }
 
+const namesFood = (slots: Slots) => foodSignal(slots.food) !== null || slots.restaurant !== null;
+
+/** "The usual", a greeting, or a food request with nothing to search for: the user's usuals may answer it. */
+export function wantsUsuals(slots: Slots): boolean {
+  return slots.wants_usual || slots.kind === "greeting" || (slots.kind === "food_request" && !namesFood(slots));
+}
+
 /** The rule. Pure, so it's tested directly (intent.test.ts). */
 export function decide(slots: Slots, ctx: DecisionContext): Decision {
   // One question at most: once the user has answered, act with defaults, whatever they said.
   if (ctx.justAskedQuestion) return { action: "act", reason: "user answered the clarifying question; use defaults for the rest" };
   if (slots.contradiction) return { action: "ask", reason: `contradictory request: ${slots.contradiction}` };
-  if (slots.kind === "food_request" && !foodSignal(slots.food) && !slots.restaurant && !ctx.hasOrderHistory) {
-    // The dish type splits the menu more than any other slot; budget, ETA and rating have defaults.
-    return { action: "ask", reason: "missing dish type" };
+
+  if (wantsUsuals(slots)) {
+    // Offering the usual is a question too: nothing goes in the cart until the user says yes to it.
+    const suggestion = ctx.usuals?.suggestion;
+    if (suggestion) return { action: "ask", reason: `offer the usual from ${suggestion.restaurant_name}`, offersUsual: true };
+    if (!namesFood(slots)) {
+      // The dish type splits the menu more than any other slot; budget, ETA and rating have defaults.
+      const why =
+        ctx.usuals !== null && ctx.usuals.orders_considered > 0 ? "the usual can't be ordered now; " : slots.wants_usual ? "no past orders yet; " : "";
+      return { action: "ask", reason: `${why}missing dish type` };
+    }
   }
   return { action: "act", reason: slots.kind === "food_request" ? "enough to search" : slots.kind.replace("_", " ") };
 }

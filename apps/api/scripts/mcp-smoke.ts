@@ -39,7 +39,7 @@ async function main(): Promise<void> {
     new StreamableHTTPClientTransport(new URL(`${BASE_URL}/mcp`), { requestInit: { headers: { authorization: `Bearer ${token}` } } }),
   );
   const { tools } = await client.listTools();
-  check("list tools", tools.length === 10, tools.map((t) => t.name).join(", "));
+  check("list tools", tools.length === 11, tools.map((t) => t.name).join(", "));
 
   const call = async (name: string, args: Structured = {}) => (await client.callTool({ name, arguments: args })) as Result;
   // A refusal carries its error as JSON in the text block, after a one-line summary.

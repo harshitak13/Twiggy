@@ -73,7 +73,7 @@ export function scriptedModel(script: Array<{ tool: string; input: Record<string
       content: [
         {
           type: "text",
-          text: JSON.stringify({ kind: "food_request", food: "masala dosa", restaurant: null, budget: null, max_eta_minutes: null, spice: null, quantity: null, people: null, contradiction: null }),
+          text: JSON.stringify({ kind: "food_request", wants_usual: false, food: "masala dosa", restaurant: null, budget: null, max_eta_minutes: null, spice: null, quantity: null, people: null, contradiction: null }),
         },
       ],
       finishReason: { unified: "stop", raw: undefined },

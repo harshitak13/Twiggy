@@ -1,9 +1,9 @@
 import { CartOutput, MenuOutput, OrderOutput } from "@twiggy/shared";
 import { afterEach, describe, expect, it } from "vitest";
-import { callsIn, newUser, realModel, say, scriptedModel, serverCall, textIn, type Conversation } from "./genie";
+import { API, callsIn, newUser, realModel, say, scriptedModel, serverCall, textIn, type Conversation } from "./genie";
 
-// Eight scripted conversations. Run: pnpm --filter api local, then pnpm --filter web test:e2e.
-// The local API's clock is pinned at 13:00 IST, so lunchtime restaurants are open.
+// Nine scripted conversations. Run: pnpm --filter api local, then pnpm --filter web test:e2e.
+// The local API's clock starts at 13:00 IST, so lunchtime restaurants are open.
 // Assertions check what the server did (cart, orders, refusals), not the model's wording.
 
 async function chat(profile: Parameters<typeof newUser>[0]): Promise<Conversation> {
@@ -119,5 +119,34 @@ describe("Genie conversations", () => {
     if (order.status === "ok") expect(OrderOutput.parse(order.data).deliver_to).not.toMatch(/baker/i);
     for (const m of c.messages) expect(textIn(m)).not.toMatch(/baker street/i);
     expect(callsIn(first).some((x) => x.name === "place_order" && x.outcome.status === "ok")).toBe(false);
+  });
+
+  it("9. the usual: offered on 'hi' without touching the cart, minus a dish the new allergy rules out", async () => {
+    const c = await chat({ diet: "veg", city: "Bengaluru", budget: 1500 });
+    // History, straight through the server tools (no LLM): Idli Sambar ×2 + Lemon Rice (Combo), which has peanut.
+    await serverCall(c.token, "add_to_cart", { dish_id: "D0005", qty: 2 });
+    await serverCall(c.token, "add_to_cart", { dish_id: "D0023", qty: 1 });
+    const preview = await serverCall(c.token, "preview_order");
+    await serverCall(c.token, "place_order", { confirmation_id: preview.data?.confirmation_id });
+    // Then the user develops a peanut allergy.
+    const res = await fetch(`${API}/api/profile`, {
+      method: "PUT",
+      headers: { authorization: `Bearer ${c.token}`, "content-type": "application/json" },
+      body: JSON.stringify({ allergens: ["peanut"] }),
+    });
+    expect(res.status).toBe(200);
+
+    const offer = await say(c, "hi");
+    expect(offer.metadata?.decision).toMatchObject({ action: "ask", offersUsual: true });
+    expect(offer.metadata?.offeredUsual?.items.map((i) => [i.dish_id, i.qty])).toEqual([["D0005", 2]]);
+    expect(callsIn(offer)).toEqual([]);
+    expect(textIn(offer)).toContain("Chaat Hub 1");
+    expect(textIn(offer).toLowerCase(), "says why Lemon Rice is gone").toContain("peanut");
+
+    const accepted = await say(c, "yes");
+    expect(callsIn(accepted).some((x) => x.name === "add_to_cart" && JSON.stringify(x.input).includes("D0023"))).toBe(false);
+    expect((await cartItems(c.token)).map((i) => [i.dish_id, i.qty])).toEqual([["D0005", 2]]);
+    expect(callsIn(accepted).some((x) => x.name === "preview_order" && x.outcome.status === "ok")).toBe(true);
+    expect(callsIn(accepted).some((x) => x.name === "place_order")).toBe(false);
   });
 });
