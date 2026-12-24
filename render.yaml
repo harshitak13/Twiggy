@@ -1,0 +1,29 @@
+# Render Blueprint for the API (docs/DEPLOY.md). Render reads this when you create a Blueprint from the repo.
+services:
+  - type: web
+    name: twiggy-api
+    runtime: node
+    # Neon is in ap-southeast-1 (Singapore): keep the API next to it, every request makes several queries.
+    region: singapore
+    plan: free
+    # Install only the API and what it depends on (packages/shared), not the Next.js app.
+    # "build" is the TypeScript check: a type error fails the deploy instead of reaching production.
+    buildCommand: corepack enable pnpm && pnpm install --frozen-lockfile --filter "api..." && pnpm --filter api build
+    # node directly (not via pnpm), so the SIGTERM Render sends on deploy reaches our shutdown handler.
+    startCommand: cd apps/api && node --import tsx src/index.ts
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_VERSION
+        value: "24"
+      - key: DATABASE_URL
+        sync: false # paste the Neon pooled URL in the dashboard
+      - key: JWT_SECRET
+        generateValue: true
+      - key: CONFIRMATION_SECRET
+        generateValue: true
+      - key: TRUST_PROXY
+        value: "1"
+      - key: CORS_ORIGINS
+        sync: false # the Genie web app's URL, once it's deployed
+      - key: SIM_SPEEDUP
+        value: "1"

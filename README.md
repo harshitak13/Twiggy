@@ -21,6 +21,8 @@ pnpm --filter api dev                       # http://localhost:4000
 pnpm test
 ```
 
+Deploying: see [docs/DEPLOY.md](docs/DEPLOY.md) (Render or Railway, env vars, live smoke test).
+
 ## Getting a test token
 
 `POST /api/eval/token` creates a fresh user with the profile you send and returns an API token for them.

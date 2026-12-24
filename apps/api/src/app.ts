@@ -1,6 +1,7 @@
 import express from "express";
 import type { Db } from "./db/client.js";
 import { errorHandler } from "./http/errors.js";
+import { cors } from "./http/cors.js";
 import { requireUser } from "./auth/requireUser.js";
 import { authRoutes } from "./routes/auth.routes.js";
 import { evalRoutes } from "./routes/eval.routes.js";
@@ -22,12 +23,21 @@ export type AppDeps = {
   now: () => Date;
   // Order-status simulator speed (1 = real time).
   simSpeedup: number;
+  // Reverse proxies in front of us (see config.ts TRUST_PROXY).
+  trustProxy: number;
+  // Browser origins allowed by CORS.
+  corsOrigins: string[];
 };
 
 // The app is built separately from index.ts so tests can mount it on a random port with an
 // in-memory database, without starting the real server.
-export function createApp({ db, jwtSecret, confirmationSecret, now, simSpeedup }: AppDeps) {
+export function createApp({ db, jwtSecret, confirmationSecret, now, simSpeedup, trustProxy, corsOrigins }: AppDeps) {
   const app = express();
+  // Behind Render/Railway the TCP peer is their proxy; this makes req.ip the real client (rate limits).
+  app.set("trust proxy", trustProxy);
+  // Don't advertise the framework.
+  app.disable("x-powered-by");
+  app.use(cors(corsOrigins));
   // Express's default body limit, written out so it's visible: no request we accept is near it.
   app.use(express.json({ limit: "100kb" }));
 

@@ -37,6 +37,15 @@ export function mcpRoutes(deps: McpDeps): Router {
   const router = Router();
   router.use(requireApiToken(deps.db));
 
+  // Tool results must never be cached, transformed or held back by a proxy. Our replies are plain JSON
+  // (no SSE), but if a client ever gets a stream, X-Accel-Buffering: no stops nginx-style proxies from
+  // buffering it, and no-transform stops compression from re-chunking it.
+  router.use((_req, res, next) => {
+    res.set("Cache-Control", "no-store, no-transform");
+    res.set("X-Accel-Buffering", "no");
+    next();
+  });
+
   router.post("/", async (req, res) => {
     const server = buildMcpServer({ ...deps, userId: userIdOf(req) });
     // sessionIdGenerator undefined = stateless; enableJsonResponse = plain JSON replies, no SSE stream.

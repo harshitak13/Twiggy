@@ -95,6 +95,8 @@ pnpm --filter api dev        # API on PORT (default 4000), GET /health
 pnpm --filter web dev        # Next.js on http://localhost:3000
 pnpm --filter api db:push    # apply src/db/schema.ts to the DATABASE_URL database
 pnpm --filter api seed       # upsert data/raw into the db and print the guardrail report
+pnpm --filter api db:setup   # db:push + seed in one go (run by hand against Neon; never on deploy)
+pnpm --filter api mcp:smoke  # MCP end-to-end check; BASE_URL=https://... for the live API (docs/DEPLOY.md)
 pnpm test                    # vitest in every package that has tests
 pnpm typecheck               # tsc --noEmit everywhere
 ```

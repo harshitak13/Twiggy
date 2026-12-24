@@ -66,6 +66,15 @@ describe("auth", () => {
     expect((await post({ authorization: `Bearer ${jwt}` })).status).toBe(401);
   });
 
+  test("replies are plain JSON that proxies must not cache or buffer", async () => {
+    const token = await vegPeanutUser();
+    const res = await post({ authorization: `Bearer ${token}` });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toMatch(/^application\/json/);
+    expect(res.headers.get("cache-control")).toBe("no-store, no-transform");
+    expect(res.headers.get("x-accel-buffering")).toBe("no");
+  });
+
   test("GET and DELETE are 405: the server is stateless", async () => {
     const token = await vegPeanutUser();
     const res = await fetch(`${app.baseUrl}/mcp`, { headers: { authorization: `Bearer ${token}` } });

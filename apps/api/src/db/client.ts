@@ -15,6 +15,12 @@ const Env = z.object({ DATABASE_URL: z.string().url() });
 export function createDb() {
   const { DATABASE_URL } = Env.parse(process.env);
   const pool = new pg.Pool({ connectionString: DATABASE_URL });
+  // Neon closes idle connections (and suspends the whole database when idle). pg reports that as an
+  // 'error' event on the pool, and an unhandled 'error' event kills Node. Log it instead: the pool
+  // drops the dead client and opens a new one on the next query.
+  pool.on("error", (error) => {
+    console.error("postgres pool: idle client error", error.message);
+  });
   const db: Db = drizzle(pool, { schema });
   return { db, pool };
 }

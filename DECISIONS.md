@@ -65,6 +65,7 @@ One entry per design decision. Newest at the bottom.
 - **Why:** importing a workspace package's `.ts` source breaks `tsc`'s `rootDir`/emit, and building shared
   first adds a build order to get wrong. tsx (esbuild under the hood) starts in under a second, which is
   negligible for a long-running server. Cost: type errors are caught by `pnpm typecheck`, not at start-up.
+  (24 Dec: still the production setup; see D24 for how deploys keep the type check as a gate.)
 
 ## D5: node-postgres (TCP) instead of Neon's HTTP driver (23 Dec 2026)
 
@@ -296,3 +297,21 @@ One entry per design decision. Newest at the bottom.
   tool's success schema even when `isError` is set, and throws (EVAL_LOG.md E1). `next_step` tells any LLM
   how to recover; for guardrail codes the mapping is a `Record<ErrorCode, string>`, so a new code without
   advice doesn't compile.
+
+## D24: Deploy as a native Node service running tsx; schema changes are a manual one-off (24 Dec 2026)
+
+- **Decision:** the API deploys to Render (Blueprint in `render.yaml`) or Railway as a plain Node 24 web
+  service in Singapore, next to Neon. Build = filtered `pnpm install` + `tsc` check; start =
+  `node --import tsx src/index.ts`, so D4 holds in production too and `tsx` is a runtime dependency. No
+  Dockerfile. `db:setup` (`drizzle-kit push` + seed) runs by hand from a laptop, never on deploy. Production
+  settings: `TRUST_PROXY=1`, CORS limited to `CORS_ORIGINS`, keep-alive 65 s, graceful SIGTERM, Neon idle
+  errors logged instead of fatal.
+- **Alternatives:** the plan's `tsc -> dist` build; a Dockerfile; migrations generated with
+  `drizzle-kit generate` and applied on every deploy.
+- **Why:** emitting `dist/` would mean building `packages/shared` first and rewriting how it's imported (the
+  reasons in D4); keeping one way to run the code means production runs exactly what the tests ran.
+  The deploy check is the same `tsc` as `pnpm typecheck`. Both platforms build pnpm workspaces natively, so a
+  Dockerfile would be one more thing to keep correct. Schema changes on deploy would let a bad push alter
+  the judged database unattended; by hand, `drizzle-kit push` shows the diff and asks first. The cost:
+  remembering to run `db:setup` after a schema change (written in docs/DEPLOY.md). Verified by running the
+  exact build and start commands on a clean copy of the repo and passing `mcp-smoke` against it.

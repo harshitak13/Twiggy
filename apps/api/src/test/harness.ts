@@ -8,6 +8,7 @@ import { createTestDb } from "./db.js";
 
 export const TEST_JWT_SECRET = "test-secret-that-is-at-least-32-characters-long";
 export const TEST_CONFIRMATION_SECRET = "test-confirmation-secret-at-least-32-chars";
+export const TEST_WEB_ORIGIN = "http://localhost:3000";
 
 // Two cities. Restaurants are placed so each city's centre is a round number
 // (Bengaluru (13.0, 77.6), Pune (18.5, 73.85)); R005 and R006 sit exactly on the centre so
@@ -141,6 +142,8 @@ export async function startTestApp(): Promise<TestApp> {
     confirmationSecret: TEST_CONFIRMATION_SECRET,
     now: () => now,
     simSpeedup: 1,
+    trustProxy: 0,
+    corsOrigins: [TEST_WEB_ORIGIN],
   }).listen(0);
   const { port } = server.address() as AddressInfo;
   const baseUrl = `http://localhost:${port}`;
