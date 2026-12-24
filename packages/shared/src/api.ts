@@ -1,6 +1,6 @@
 import { z } from "zod";
-import { ALLERGENS, type Allergen, mergeAllergens, normaliseAllergen } from "./allergens.js";
-import { Diet } from "./diet.js";
+import { ALLERGENS, type Allergen, mergeAllergens, normaliseAllergen } from "./allergens.ts";
+import { Diet } from "./diet.ts";
 
 // Request bodies of the public HTTP API, shared with apps/web.
 

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { inferAllergens, mergeAllergens, normaliseAllergen } from "./allergens.js";
+import { inferAllergens, mergeAllergens, normaliseAllergen } from "./allergens.ts";
 
 describe("normaliseAllergen", () => {
   test("maps English, Indian and differently-written terms to canonical keys", () => {

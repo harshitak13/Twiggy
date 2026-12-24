@@ -21,6 +21,16 @@ pnpm --filter api dev                       # http://localhost:4000
 pnpm test
 ```
 
+The Genie web app, in a second terminal:
+
+```sh
+cp apps/web/.env.example apps/web/.env.local  # then set SESSION_SECRET and an LLM key
+pnpm --filter web dev                         # http://localhost:3000: sign up, set your profile, chat
+```
+
+Signing up creates an MCP token for you on the server; the browser only ever holds an encrypted,
+httpOnly session cookie (DECISIONS.md D25).
+
 Deploying: see [docs/DEPLOY.md](docs/DEPLOY.md) (Render or Railway, env vars, live smoke test).
 
 ## Getting a test token

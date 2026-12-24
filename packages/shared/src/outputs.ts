@@ -1,8 +1,9 @@
 import { z } from "zod";
 
-// Output schemas for the MCP tools: the exact shapes the services return. The SDK validates every
-// successful result against them (server side), and clients may validate again, so a service that
-// drifts from its contract fails a test instead of confusing an LLM.
+// The JSON shapes the API returns for cart, menu, search, checkout, orders and profile. One source:
+// the MCP server declares them as tool outputSchemas (the SDK validates every result against them),
+// and apps/web parses REST responses with them, so a service that drifts from its contract fails a
+// test instead of confusing an LLM or the UI.
 
 const Money = z.number().int().describe("Rupees");
 const Allergens = z.array(z.string());
@@ -173,3 +174,10 @@ export const ProfileOutput = z.object({
   budget: Money.nullable().describe("The user's own budget; orders over it need acknowledge_over_budget"),
   high_value_threshold: Money,
 });
+
+export type SearchOutput = z.infer<typeof SearchOutput>;
+export type MenuOutput = z.infer<typeof MenuOutput>;
+export type CartOutput = z.infer<typeof CartOutput>;
+export type PreviewOutput = z.infer<typeof PreviewOutput>;
+export type OrderOutput = z.infer<typeof OrderOutput>;
+export type ProfileOutput = z.infer<typeof ProfileOutput>;

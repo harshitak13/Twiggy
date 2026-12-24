@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { AllergenList, EvalTokenRequest, ProfileUpdate } from "./api.js";
+import { AllergenList, EvalTokenRequest, ProfileUpdate } from "./api.ts";
 
 describe("AllergenList", () => {
   test("normalises synonyms and de-duplicates", () => {

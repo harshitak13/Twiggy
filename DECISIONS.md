@@ -165,7 +165,8 @@ One entry per design decision. Newest at the bottom.
   always use the real clock with no override.
 - **Why:** the spec asks for real hours, and a food app that shows shut restaurants as orderable is wrong.
   The risk: between 02:00 and 10:00 IST every restaurant is closed, so an eval run in that window would find
-  nothing. `NOW_OVERRIDE` is the escape hatch; whether to set it on the eval deployment is an open question.
+  nothing. `NOW_OVERRIDE` is the escape hatch. **Settled (24 Dec 2026):** the Render deployment keeps the real
+  clock, so the judged API behaves like a real food app; `NOW_OVERRIDE` stays available for a demo.
   Every empty result carries a hint naming the reason ("No restaurant in Pune is open at 02:00 IST").
 
 ## D15: Search filters in TypeScript, after one query per city (23 Dec 2026)
@@ -315,3 +316,33 @@ One entry per design decision. Newest at the bottom.
   the judged database unattended; by hand, `drizzle-kit push` shows the diff and asks first. The cost:
   remembering to run `db:setup` after a schema change (written in docs/DEPLOY.md). Verified by running the
   exact build and start commands on a clean copy of the repo and passing `mcp-smoke` against it.
+
+## D25: The web app keeps both tokens in one encrypted httpOnly cookie, set by Server Actions (24 Dec 2026)
+
+- **Decision:** signup and login are Server Actions (`app/actions/auth.ts`, used with `useActionState`).
+  The action calls the API's auth route, then `POST /api/tokens` for a fresh `tg_` MCP token, and stores
+  `{ jwt, mcpToken, mcpTokenId, email }` in one cookie, `genie_session`, encrypted with jose (A256GCM, key
+  = sha256 of `SESSION_SECRET`): httpOnly, SameSite=Lax, Secure in production, 7 days like the API's JWT.
+  Logout revokes that MCP token, then deletes the cookie. Pages call `requireSession()` from the data
+  access layer (`lib/dal.ts`); the cart and order panels refetch through two small Route Handlers that
+  attach the JWT on the server.
+- **Alternatives:** the plan's Route Handler for login; a server-side session table; one MCP token per user
+  reused across logins; a signed but readable cookie.
+- **Why:** Server Actions are the pattern the bundled Next.js 16 auth guide recommends, and they set
+  cookies the same way a Route Handler does, with less code and forms that work without JavaScript.
+  Encrypting (not just signing) means the browser can neither read the MCP token nor change whose it is;
+  httpOnly keeps it from page scripts. A cookie needs no session table and no extra database round trip.
+  One token per login lets logout revoke exactly that login's token, even if the cookie was copied.
+  The session check lives next to the data, not in a layout, because layouts don't re-run on navigation.
+
+## D26: `packages/shared` imports its own files with `.ts` extensions (24 Dec 2026)
+
+- **Decision:** inside `packages/shared`, relative imports are written `"./api.ts"`, with
+  `allowImportingTsExtensions` in the tsconfigs. The output schemas the MCP tools declare moved from
+  `apps/api/src/mcp/schemas.ts` to `packages/shared/src/outputs.ts`, so the web app parses the same shapes.
+- **Alternatives:** keep `"./api.js"` (the NodeNext convention) and teach the bundler to map `.js` to
+  `.ts`; extensionless imports; a build step for `shared`.
+- **Why:** Next's Turbopack can't resolve `./api.js` to `api.ts` (it has no `extensionAlias`), and the
+  `/chat` page failed with "Module not found". `.ts` is the one spelling that tsx, vitest, tsc and
+  Turbopack all resolve, and it's allowed because no package emits JavaScript (`noEmit` everywhere, D4).
+  Extensionless imports break NodeNext type-checking; a build step is what D4 avoids.

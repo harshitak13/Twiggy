@@ -9,6 +9,9 @@
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
-    "isolatedModules": true
+    "isolatedModules": true,
+    // packages/shared imports its own files as "./x.ts": the one spelling that tsx (API), vitest
+    // and Next's Turbopack (web) all resolve. Allowed because no package emits JS (noEmit).
+    "allowImportingTsExtensions": true
   }
 }

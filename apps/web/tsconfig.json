@@ -6,6 +6,7 @@
     "moduleResolution": "bundler",
     "jsx": "preserve",
     "noEmit": true,
+    "allowImportingTsExtensions": true,
     "allowJs": false,
     "incremental": true,
     "plugins": [{ "name": "next" }],

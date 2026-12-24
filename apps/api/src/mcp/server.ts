@@ -1,6 +1,19 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { AddToCartInput, CancelOrderInput, MenuFilters, PlaceOrderInput, SearchFilters, UpdateCartItemInput } from "@twiggy/shared";
+import {
+  AddToCartInput,
+  CancelOrderInput,
+  CartOutput,
+  MenuFilters,
+  MenuOutput,
+  OrderOutput,
+  PlaceOrderInput,
+  PreviewOutput,
+  ProfileOutput,
+  SearchFilters,
+  SearchOutput,
+  UpdateCartItemInput,
+} from "@twiggy/shared";
 import type { Db } from "../db/client.js";
 import { HIGH_VALUE_THRESHOLD } from "../guardrails/policy.js";
 import { addToCart, updateCartItem, viewCart } from "../services/cart.service.js";
@@ -9,7 +22,6 @@ import { placeOrder, previewOrder, type CheckoutSettings } from "../services/che
 import { cancelOrder, trackLatestOrder, trackOrder } from "../services/order.service.js";
 import { deliverTo, getProfile } from "../services/profile.service.js";
 import { runTool, type ToolContext } from "./result.js";
-import { CartOutput, MenuOutput, OrderOutput, PreviewOutput, ProfileOutput, SearchOutput } from "./schemas.js";
 
 // The MCP server. One is built per HTTP request for one authenticated user (see routes.ts), and
 // every tool closes over that user's id. No tool takes a user id, so no argument, and no text an
