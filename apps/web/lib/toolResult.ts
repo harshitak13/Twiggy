@@ -53,6 +53,10 @@ const GUARD_NAMES: Record<string, string> = {
   HIGH_VALUE_ACK_REQUIRED: "high-value guard",
   OVER_BUDGET_ACK_REQUIRED: "budget guard",
   CANNOT_CANCEL: "cancellation guard",
+  // Genie's own gate in front of place_order (lib/confirmGate.ts), before the server is called.
+  PREVIEW_REQUIRED: "Genie's yes-gate",
+  USER_YES_REQUIRED: "Genie's yes-gate",
+  AMOUNT_CONFIRMATION_REQUIRED: "Genie's amount gate",
 };
 
 export function guardBadge(code: string, allergens?: string[]): string {

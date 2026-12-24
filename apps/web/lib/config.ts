@@ -10,6 +10,7 @@ const Env = z.object({
   SESSION_SECRET: z.string().min(32, "SESSION_SECRET must be at least 32 characters"),
   // "provider:model". Gemini by default; Groq is the fallback if Gemini misbehaves.
   GENIE_MODEL: z.string().regex(/^(google|groq):.+$/).default("google:gemini-3.5-flash"),
+  GENIE_FALLBACK_MODEL: z.string().regex(/^(google|groq):.+$/).default("groq:openai/gpt-oss-120b"),
 });
 
 export type WebConfig = z.infer<typeof Env>;

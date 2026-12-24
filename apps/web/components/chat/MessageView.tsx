@@ -1,7 +1,7 @@
 "use client";
 
 import { PreviewOutput } from "@twiggy/shared";
-import type { GenieMessage } from "@/lib/chatMessage";
+import { decisionLabel, type GenieMessage } from "@/lib/chatMessage";
 import { readToolResult } from "@/lib/toolResult";
 import { ConfirmationCard } from "./ConfirmationCard";
 import { TraceCard } from "./TraceCard";
@@ -13,6 +13,11 @@ export function MessageView({ message, isLatest, busy, onAnswer }: Props) {
   return (
     <div className={`flex ${isUser ? "justify-end" : "justify-start"}`}>
       <div className={`max-w-[85%] rounded-lg px-3 py-2 ${isUser ? "bg-orange-600 text-white" : "bg-neutral-100"}`}>
+        {message.metadata?.decision && (
+          <p className={`mb-1 text-xs ${message.metadata.decision.action === "ask" ? "text-amber-700" : "text-neutral-500"}`}>
+            {decisionLabel(message.metadata.decision)}
+          </p>
+        )}
         {message.parts.map((part, i) => {
           const key = `${message.id}-${i}`;
           if (part.type === "text") return <p key={key} className="whitespace-pre-wrap">{part.text}</p>;

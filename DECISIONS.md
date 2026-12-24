@@ -346,3 +346,35 @@ One entry per design decision. Newest at the bottom.
   `/chat` page failed with "Module not found". `.ts` is the one spelling that tsx, vitest, tsc and
   Turbopack all resolve, and it's allowed because no package emits JavaScript (`noEmit` everywhere, D4).
   Extensionless imports break NodeNext type-checking; a build step is what D4 avoids.
+
+## D27: Genie decides ask-vs-act in code and gates place_order in code, on top of the server's id (24 Dec 2026)
+
+- **Decision:** each turn (`apps/web/lib/agent.ts`) runs in this order:
+  1. **Slots.** A cheap structured call (`generateText` + `Output.object`, `lib/intent.ts`) reads the
+     last six messages into slots: kind of message, dish/cuisine/mood, restaurant, budget, ETA, spice,
+     quantity, people, contradiction.
+  2. **Decision.** A plain function `decide()` returns `act` or `ask`. It asks exactly one question when
+     the request contradicts itself, or when there is no food signal at all and no past order. It never
+     asks twice in a row: if Genie's previous message was a question, it acts with defaults. On an `ask`
+     turn the model gets `toolChoice: "none"`, so the question is enforced, not requested. The decision
+     travels in the message metadata and shows above the reply ("Decision: ask — missing dish type").
+  3. **Yes-gate.** `place_order` is wrapped (`lib/confirmGate.ts`). The conversation's tool results are
+     replayed into BROWSING -> PREVIEWED(confirmation id, total) -> PLACED, and any cart edit drops back
+     to BROWSING. The wrapper refuses, without calling the server, unless all of these hold:
+     - a preview exists that the user has already seen (not one made in the same turn);
+     - the latest user message is a yes (regex first; only unclear replies go to an LLM classifier);
+     - above ₹2000 or over budget, Genie's message just before that yes stated the exact total and the
+       limit.
+
+     When it allows the call, the gate supplies `confirmation_id` and the acknowledgements itself, so the
+     model can neither place another preview nor acknowledge an amount the user never confirmed.
+- **Alternatives:** leave asking and confirming to the system prompt; keep the state machine in server
+  memory per chat id; let the gate pass the model's own arguments through.
+- **Why:** a prompt is a request, and the model is the component most likely to be wrong or
+  manipulated. Both rules are small and testable as plain functions (`intent.test.ts`,
+  `confirmGate.test.ts`), plus an e2e test where a scripted hostile model tries to place without a yes.
+  The state is replayed from the history the browser sends, not kept in memory, so it survives restarts
+  and needs no store. A user can forge that history, but only against themselves, and only past layer
+  one. Layer two is the server: a signed, single-use, 5-minute confirmation id for the same cart (D18),
+  plus the ₹2000 and budget acknowledgements, which hold for every MCP client, including the judges'.
+  The extraction call costs one extra request per turn; a plain "yes" to a preview skips it.

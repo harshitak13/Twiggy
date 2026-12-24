@@ -29,7 +29,16 @@ pnpm --filter web dev                         # http://localhost:3000: sign up, 
 ```
 
 Signing up creates an MCP token for you on the server; the browser only ever holds an encrypted,
-httpOnly session cookie (DECISIONS.md D25).
+httpOnly session cookie (DECISIONS.md D25). Genie calls the API's `/mcp` with that token: the same
+tools and guardrails any MCP client gets, plus its own ask-vs-act rule and yes-gate (D27).
+
+Scripted Genie conversations (real LLM, local in-memory API, never Neon):
+
+```sh
+pnpm --filter api local      # full dataset in PGlite, clock pinned at 13:00 IST, http://localhost:4100
+pnpm --filter web test:e2e   # 8 conversations. E2E_MODEL=google:gemini-3.5-flash-lite picks the model,
+                             # E2E_VERBOSE=1 prints transcripts, E2E_PAUSE_MS spaces tests for free tiers
+```
 
 Deploying: see [docs/DEPLOY.md](docs/DEPLOY.md) (Render or Railway, env vars, live smoke test).
 
