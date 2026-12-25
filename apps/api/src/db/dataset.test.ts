@@ -11,8 +11,8 @@ describe("parseOpenHours", () => {
   });
 
   test("rejects anything else", () => {
-    expect(() => parseOpenHours("10am-11pm")).toThrow();
-    expect(() => parseOpenHours("25:00-02:00")).toThrow();
+    expect(() => parseOpenHours("10am-11pm")).toThrow(/Unrecognised open_hours/);
+    expect(() => parseOpenHours("25:00-02:00")).toThrow(/Invalid time in open_hours/);
   });
 });
 

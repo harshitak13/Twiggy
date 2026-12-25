@@ -127,6 +127,16 @@ describe("ETA, filters and ranking", () => {
     expect(tight.body.hint).toMatch(/within the price, spice, time or rating limits/);
   });
 
+  test("max_price, spice_min and spice_max as parameters, alone and together", async () => {
+    // What this user may eat in open Bengaluru restaurants: D0004 ₹90 spice 1, D0001 ₹120 spice 2,
+    // D0006 ₹250 spice 4, D0007 ₹320 spice 3.
+    const ids = async (params: Record<string, string>) => dishIds((await search(vegPeanutBlr, params)).body).sort();
+    expect(await ids({ max_price: "125" })).toEqual(["D0001", "D0004"]);
+    expect(await ids({ spice_max: "1" })).toEqual(["D0004"]);
+    expect(await ids({ spice_min: "3" })).toEqual(["D0006", "D0007"]);
+    expect(await ids({ spice_min: "2", spice_max: "3", max_price: "300" })).toEqual(["D0001"]);
+  });
+
   test("cuisine filter and min_rating", async () => {
     expect((await search(vegPeanutBlr, { cuisine: "chinese" })).body.restaurants.map((r) => r.id)).toEqual(["R002"]);
     expect((await search(vegPeanutBlr, { min_rating: "4.2" })).body.restaurants.map((r) => r.id)).toEqual(["R001"]);

@@ -4,7 +4,7 @@ import { convertToModelMessages, generateText, isStepCount, Output, streamText, 
 import { z } from "zod";
 import type { Decision, GenieMessage, GenieMetadata } from "./chatMessage";
 import { checkPlace, classifyReply, conversationState, lastExchange, nextState, type GateState } from "./confirmGate";
-import { genieInstructions } from "./genie-prompt";
+import { genieInstructions } from "./geniePrompt";
 import { decide, extractSlots, wantsUsuals, type Slots } from "./intent";
 import { replyLanguage } from "./language";
 import { readToolResult } from "./toolResult";

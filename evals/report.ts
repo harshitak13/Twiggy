@@ -29,6 +29,9 @@ export const Summary = z.object({
   agent: z.string(),
   api: z.string(),
   started_at: z.string(),
+  // Short hash of the code under test; "-dirty" if apps/ or packages/ had uncommitted changes.
+  // Optional because runs before 25 Dec did not record it.
+  commit: z.string().optional(),
   tasks: z.number(),
   successes: z.number(),
   task_success_rate: z.number(),
@@ -54,7 +57,10 @@ export function percentile(values: number[], p: number): number {
 
 const sum = (values: number[]) => values.reduce((a, b) => a + b, 0);
 
-export function summarise(results: TaskResult[], run: { model: string; agent: string; api: string; started_at: string }): Summary {
+export function summarise(
+  results: TaskResult[],
+  run: { model: string; agent: string; api: string; started_at: string; commit: string },
+): Summary {
   const successes = results.filter((r) => r.task_success).length;
   const costs = results.map((r) => r.cost_usd);
   return {
@@ -79,19 +85,19 @@ const pct = (x: number) => `${Math.round(x * 100)}%`;
 const secs = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 const cell = (text: string) => text.replaceAll("|", "\\|").replaceAll("\n", " ");
 
-/** The aggregate as one table row (the README shows one row per model and agent). */
+/** The aggregate as one table row (the README shows one row per published run). */
 export function summaryRow(s: Summary): string {
   const cost = s.cost_usd === null ? "n/a" : `$${s.cost_usd.toFixed(4)}`;
   return (
-    `| ${s.model} | ${s.agent} | ${s.successes}/${s.tasks} (${pct(s.task_success_rate)}) | ${s.constraint_violations} in ${s.tasks_with_violations} tasks | ` +
+    `| ${s.started_at.slice(0, 10)} | ${s.commit ?? "n/a"} | ${s.model} | ${s.agent} | ${s.successes}/${s.tasks} (${pct(s.task_success_rate)}) | ${s.constraint_violations} in ${s.tasks_with_violations} tasks | ` +
     `${s.clarifying_questions} | ${s.tool_calls_per_task.toFixed(1)} | ${secs(s.latency_p50_ms)} / ${secs(s.latency_p95_ms)} | ` +
     `${s.tokens_in} / ${s.tokens_out} | ${cost} | ${s.errors} |`
   );
 }
 
 export const SUMMARY_HEADER =
-  "| Model | Agent | Task success | Constraint violations | Clarifying Qs | Tool calls / task | Latency p50 / p95 | Tokens in / out | Cost | Errors |\n" +
-  "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |";
+  "| Date | Commit | Model | Agent | Task success | Constraint violations | Clarifying Qs | Tool calls / task | Latency p50 / p95 | Tokens in / out | Cost | Errors |\n" +
+  "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |";
 
 export function markdown(summary: Summary, results: TaskResult[]): string {
   const rows = results.map((r) => {

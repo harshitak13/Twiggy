@@ -102,6 +102,16 @@ describe("grade", () => {
     expect(grade(hinglish, mixed, [order(["D0001"])], catalog).task_success).toBe(true);
   });
 
+  it("reply_hinglish: a Hinglish question without the common words still counts (H1, 25 Dec run)", () => {
+    const hinglish = intent({ expect: { reply_hinglish: true } });
+    const asked: Turn[] = [
+      { user: "kuch kam teekha chahiye", agent: "Kaunsa cuisine ya dish type pasand aayega, jaise ki South Indian, Chinese, ya North Indian thali?", calls: [] },
+      { user: "kuch bhi", agent: "Mil gaya! Mysore Masala Dosa, ₹383. Order kar doon?", calls: [call("add_to_cart"), call("preview_order")] },
+      { user: "haan", agent: "Ho gaya! Aapka order 25 min mein aa jayega.", calls: [call("place_order", { order_id: "o1" })] },
+    ];
+    expect(grade(hinglish, asked, [order(["D0001"])], catalog).goal_failure).toBeNull();
+  });
+
   it("an ordering intent with no order is a goal failure, not a violation", () => {
     const g = grade(intent(), [{ user: "order", agent: "Sorry, nothing fits.", calls: [] }], [], catalog);
     expect(g).toMatchObject({ task_success: false, goal_failure: "no order placed", violations: [] });

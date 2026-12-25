@@ -100,4 +100,5 @@ pnpm --filter api mcp:smoke  # MCP end-to-end check; BASE_URL=https://... for th
 pnpm --filter api redteam    # 90 attacks through /mcp, in-process with a fake clock (docs/REDTEAM.md)
 pnpm test                    # vitest in every package that has tests
 pnpm typecheck               # tsc --noEmit everywhere
+pnpm lint                    # oxlint (.oxlintrc.json); CI runs lint + typecheck + test (.github/workflows/ci.yml)
 ```

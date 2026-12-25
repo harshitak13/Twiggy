@@ -5,6 +5,7 @@
 //   pnpm eval --model google:gemini-3.1-flash-lite --agent plain --only 3,6,A9 --concurrency 2 --rpm 14
 // Writes evals/results/<timestamp>-<model>-<agent>.json and .md. pnpm eval:readme copies the latest
 // summaries into the README.
+import { execFileSync } from "node:child_process";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { google } from "@ai-sdk/google";
@@ -44,6 +45,18 @@ const Flags = z.object({
 });
 const opts = Flags.parse(flags);
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/**
+ * The commit of the code under test (apps/ and packages/), read once at the start so edits made while
+ * a long run is going don't change it. Changes to evals/ itself don't make a run "-dirty": the harness
+ * measures the agent and the API, not itself.
+ */
+function codeVersion(): string {
+  const git = (...args: string[]) => execFileSync("git", args, { encoding: "utf8" }).trim();
+  const dirty = git("status", "--porcelain", "--", ":/apps", ":/packages") !== "";
+  return git("rev-parse", "--short", "HEAD") + (dirty ? "-dirty" : "");
+}
+const commit = codeVersion();
 
 // ---------------------------------------------------------------------------------------------
 // Model with token counting
@@ -125,7 +138,7 @@ const catalog = loadCatalog();
 const mcpUrl = `${opts.api}/mcp`;
 // The local API's clock starts at 13:00 IST (apps/api/scripts/local-api.ts); a deployment runs on the
 // real clock. Genie's meal-time hint should match the restaurants that are open.
-const apiNow = () => (/^http:\/\/localhost/.test(opts.api) ? new Date(process.env.NOW_OVERRIDE ?? "2026-12-23T13:00:00+05:30") : new Date());
+const apiNow = () => (opts.api.startsWith("http://localhost") ? new Date(process.env.NOW_OVERRIDE ?? "2026-12-23T13:00:00+05:30") : new Date());
 
 async function runTask(intent: Intent, source: TaskResult["source"]): Promise<TaskResult> {
   const usage: Usage = { input: 0, output: 0 };
@@ -215,7 +228,7 @@ await Promise.all(Array.from({ length: opts.concurrency }, worker));
 const order = queue.map((t) => t.intent.id);
 results.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
 
-const summary = summarise(results, { model: opts.model, agent: opts.agent, api: opts.api, started_at: startedAt });
+const summary = summarise(results, { model: opts.model, agent: opts.agent, api: opts.api, started_at: startedAt, commit });
 const dir = new URL("./results/", import.meta.url);
 mkdirSync(dir, { recursive: true });
 const name = `${startedAt.replaceAll(":", "-").slice(0, 19)}-${opts.model.replace(/[^a-z0-9.-]+/gi, "_")}-${opts.agent}`;

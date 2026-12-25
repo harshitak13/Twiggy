@@ -23,7 +23,7 @@ beforeAll(async () => {
 
   // Bob has an order (inserted directly: checkout doesn't exist yet) and an API token.
   const bobProfile = await app.call<{ city: string }>("GET", "/api/profile", { token: bob });
-  expect(bobProfile.status).toBe(200);
+  if (bobProfile.status !== 200) throw new Error(`setup: Bob's profile returned ${bobProfile.status}`);
   const bobToken = await app.call<{ id: string }>("POST", "/api/tokens", { token: bob, body: {} });
   bobTokenId = bobToken.body.id;
 

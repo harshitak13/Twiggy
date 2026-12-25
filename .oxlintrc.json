@@ -1,0 +1,17 @@
+{
+  "$schema": "./node_modules/oxlint/configuration_schema.json",
+  "plugins": ["typescript", "unicorn", "oxc", "react", "nextjs", "vitest", "import"],
+  "categories": { "correctness": "error" },
+  "rules": {
+    "no-console": ["error", { "allow": ["warn", "error"] }],
+    "typescript/no-explicit-any": "error",
+    "react/rules-of-hooks": "error"
+  },
+  "overrides": [
+    {
+      "files": ["apps/api/scripts/**", "apps/api/src/db/seed.ts", "apps/api/src/index.ts", "evals/**", "apps/web/tests/**"],
+      "rules": { "no-console": "off" }
+    }
+  ],
+  "ignorePatterns": ["data/**", "**/.next/**", "**/node_modules/**", "**/next-env.d.ts"]
+}

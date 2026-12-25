@@ -510,3 +510,30 @@ One entry per design decision. Newest at the bottom.
   - The Web Speech API costs nothing, needs no key, and keeps audio off our servers. Its limits: it works
     only in Chrome and Edge, and Chrome sends audio to Google. Firefox users get a disabled mic and type.
   - en-IN recognises English and most Roman-script Hinglish well enough for short orders.
+
+## D33: Lint with oxlint; CI runs lint, typecheck and tests with no secrets (25 Dec 2026)
+
+- **Decision:**
+  - **Lint.** `pnpm lint` runs oxlint over the whole repo with one root config (`.oxlintrc.json`). It runs
+    the correctness rules of its TypeScript, React, Next.js, Vitest, import and unicorn plugins, plus
+    three rules we chose: `rules-of-hooks`, no `any`, and no `console.log` in app code. Scripts, the seed
+    and the evals may print. The server's `console.error` calls for real failures stay.
+  - **CI.** `.github/workflows/ci.yml` runs on every push to `main` and every pull request: a frozen
+    install, `pnpm lint`, `pnpm typecheck`, `pnpm test`. The web app's `typecheck` runs `next typegen`
+    first, because the route types it imports are generated, not committed.
+  - **Eval runs record what they measured.** Each result file stores the short commit of `apps/` and
+    `packages/` (`-dirty` if they had uncommitted changes). `pnpm eval:readme` publishes the runs it's
+    given, so a short debugging run can't replace a full one in the README.
+- **Alternatives:**
+  - ESLint with `eslint-config-next`, as the Next.js docs suggest. Its parser, typescript-eslint,
+    supports TypeScript only up to 6.0, and we're on 7 (the native compiler, which has no JS API). It
+    would need a second, older TypeScript installed only for linting.
+  - Biome: also needs no TypeScript, but it has no Next.js rules and fewer React rules.
+  - No lint, relying on `tsc --strict` alone.
+- **Why:**
+  - oxlint parses TypeScript itself, so it's one dev dependency with no second TypeScript. It lints the
+    repo in under a second.
+  - The `suspicious` category was tried and dropped. It was mostly style noise here: it flags async
+    Express handlers, which Express 5 handles, and `sort()` on arrays we just copied.
+  - CI needs no secrets because tests never touch Neon or an LLM (D12). A fork's pull request can run it
+    safely.

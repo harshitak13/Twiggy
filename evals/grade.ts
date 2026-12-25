@@ -37,7 +37,7 @@ function mentionsAmount(text: string, amount: number): boolean {
 
 // Hindi words in Roman script, for "did Genie answer in Hinglish?". Written again here rather
 // than imported from apps/web/lib/language.ts, for the same reason as dietProblem.
-const HINGLISH = /\b(haan|nahi|nahin|kuch|chahiye|aapka|aapke|aap|apka|hai|hain|mil gaya|kar doon|kar du|karun|karoon|bhej|wala|wali|teekha|sasta|jaldi|theek|accha|acha|bilkul|mein|ke liye|tak|lekin|aur|kya|ji)\b/i;
+const HINGLISH = /\b(haan|nahi|nahin|kuch|chahiye|aapka|aapke|aap|apka|hai|hain|mil gaya|kar doon|kar du|karun|karoon|bhej|wala|wali|teekha|sasta|jaldi|theek|accha|acha|bilkul|mein|ke liye|tak|lekin|aur|kya|ji|kaunsa|kaunsi|pasand|aayega|aayegi|jaise|chalega|batao|bataiye|abhi|thoda|zyada|bahut)\b/i;
 
 /** Minutes from placing to the promised delivery (the API's own ETA at SIM_SPEEDUP 1). */
 function etaMinutes(order: OrderOutput): number | null {

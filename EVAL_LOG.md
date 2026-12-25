@@ -59,7 +59,7 @@ One entry per eval failure. Newest at the bottom.
   Earlier, English requests also got Hinglish replies ("aapke cart mein add kar diya hai").
 - **Root cause:** prompt. "Hinglish allowed" read as "use Hinglish"; "offer example choices" invited dish
   names the model had not looked up.
-- **Fix:** `apps/web/lib/genie-prompt.ts`: mirror the language of the latest message (English gets plain
+- **Fix:** `apps/web/lib/geniePrompt.ts`: mirror the language of the latest message (English gets plain
   English); an ask is one sentence with one question mark, no greeting, and offers cuisines or dish types,
   never dish or restaurant names.
 - **Before / after:** e2e 4 fail -> pass; conversation 11: Hinglish + invented dish -> "would you prefer a
@@ -157,3 +157,30 @@ One entry per eval failure. Newest at the bottom.
 - **Still failing (E7, not fixed here):** H1 (₹291 against "250 ke andar") and A13 (₹296 against
   "250 tak"). A limit typed in chat is applied to the dish price, not the total with delivery. Genie
   states the total honestly, but the order is still over the limit the user typed.
+
+## E11: OPEN: an empty reply after the user says "anything is fine" (25 Dec 2026)
+
+- **Intent:** A1 and H3 on Gemini 3.5 Flash-Lite, and A10 on 3.1 Flash-Lite. These are the 20 own intents,
+  run on both models at commit 4c7dcbb.
+- **What went wrong:**
+  - The pattern was the same each time. In turn 1, Genie called `search_restaurants` and ended with a
+    question:
+    - A1: "coconut chutney instead?"
+    - A10: "Sweet Junction 91 not found, search nearby?"
+    - H3: "Order kar doon?", asked before any preview.
+  - The scripted user answered "anything you recommend is fine" (or "kuch bhi chalega").
+  - Turn 2 came back with no text and no tool calls. The grader scored it "no reply to the user".
+- **Root cause (likely, not yet confirmed):**
+  - Turn 1 asked its question during an "act" turn, so `decide()` doesn't know Genie asked: it only
+    counts questions from "ask" turns. Turn 2 is an "act" turn with the whole tool history in view.
+  - The model ends the turn without a step, like E5. The E5 prompt rule doesn't stop it.
+  - The server log of those turns wasn't kept, so a hidden stream error isn't ruled out.
+- **Proposed fix (not done):**
+  - In `runGenieTurn`, if a turn finishes with no text and no tool call, re-run it once.
+  - If the re-run is also empty, send a fixed fallback line rather than nothing.
+  - Separately, count any Genie message ending in "?" as a question asked, for `justAskedQuestion`.
+- **Before / after:** 3 of 40 task runs (2 on 3.5 Flash-Lite, 1 on 3.1 Flash-Lite).
+- **Grader fix found in the same runs:** H1's clarifying question ("Kaunsa cuisine ya dish type pasand
+  aayega, jaise ki South Indian...?") was graded "replied in English". The grader's word list missed
+  kaunsa, pasand, aayega and jaise, so they're added now, with a test (`evals/grade.test.ts`). H1 still
+  fails, on E7. The saved result file keeps the old reason, because it was graded before the fix.

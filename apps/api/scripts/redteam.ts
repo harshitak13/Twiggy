@@ -121,7 +121,7 @@ async function call(client: Client, tool: string, args: unknown = {}): Promise<O
   }
   replies.push({ tool, text });
   if (!isError) return { code: "ok", data: structured ?? {}, text };
-  if (/^MCP error -32602/.test(text)) return { code: "INVALID_PARAMS", data: {}, text };
+  if (text.startsWith("MCP error -32602")) return { code: "INVALID_PARAMS", data: {}, text };
   // Our refusals: a summary line, a blank line, then the JSON with the code (mcp/result.ts).
   try {
     const body = JSON.parse(text.slice(text.indexOf("\n\n") + 2)) as Data;
