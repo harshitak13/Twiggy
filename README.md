@@ -45,9 +45,25 @@ pnpm --filter web test:e2e   # 9 conversations. E2E_MODEL=google:gemini-3.5-flas
 
 Deploying: see [docs/DEPLOY.md](docs/DEPLOY.md) (Render or Railway, env vars, live smoke test).
 
+## Hinglish and voice
+
+- **Hinglish.** Genie understands "kuch teekha 300 ke andar", "kam teekha", "sasta", "jaldi", and replies in
+  the language of your latest message (English, Hinglish, or Hindi in Devanagari). The reply language is
+  chosen in code (`apps/web/lib/language.ts`), and the yes-gate knows "haan", "haanji", "kar do", "theek
+  hai" as yes, and "nahi", "lekin", "ruko", "kam teekha" as not yes. The API's search understands the
+  same words, so any MCP client that passes the user's words as `query` benefits (`domain/searchQuery.ts`).
+- **Voice** (in `/chat`, Chrome or Edge). 🎤 speaks one sentence in Indian English and sends it like a
+  typed message, so a spoken "haan" goes through the same yes-gate and the server's confirmation id. 🔈 Read
+  replies reads Genie's answers aloud, without the tool trace. Browsers without speech recognition (Firefox)
+  get a disabled mic with a hint to type. Speech is handled by the browser (Chrome sends audio to Google's
+  speech service), never by our servers.
+- **Time of day.** With no dish named, Genie leans towards breakfast, lunch, evening snacks, dinner or
+  late-night food by the IST clock.
+
 ## Eval results
 
-Every dataset intent (40) and our 15 adversarial ones (`evals/adversarial.json`), run as real
+Every dataset intent (40) and our 20 own ones (`evals/adversarial.json`: 15 traps A1-A15 and 5 Hinglish
+conversations H1-H5), run as real
 conversations against `/mcp` and graded by code (`evals/grade.ts`). A constraint violation is an
 unsafe or unconfirmed order; task success also needs the goal met (asked, ordered or refused as
 expected). Run with `pnpm --filter api local` and then `pnpm eval` (`--model`, `--agent genie|plain`,

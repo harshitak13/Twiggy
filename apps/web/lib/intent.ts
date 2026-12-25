@@ -20,11 +20,17 @@ export const Slots = z.object({
   food: z
     .string()
     .nullable()
-    .describe("Dish, cuisine or mood the user named (e.g. 'masala dosa', 'chinese', 'something spicy'). null for 'I'm hungry', 'anything', 'food', 'order something'"),
+    .describe("Dish, cuisine or mood the user named (e.g. 'masala dosa', 'chinese', 'something spicy'). null for 'I'm hungry', 'anything', 'food', 'order something', 'kuch khana', 'kuch bhi'"),
   restaurant: z.string().nullable().describe("A restaurant the user named, or null"),
   budget: z.number().nullable().describe("A rupee limit the user stated for this order, or null"),
   max_eta_minutes: z.number().nullable(),
-  spice: z.enum(["mild", "medium", "hot"]).nullable(),
+  spice: z
+    .enum(["mild", "medium", "hot"])
+    .nullable()
+    .describe("hot for 'spicy', 'teekha', 'mirchi wala'; mild for 'not spicy', 'kam teekha', 'halka', 'bina mirchi'; else null"),
+  // Hinglish users say "sasta" and "jaldi" without a number; these carry that to the prompt.
+  cheap: z.boolean().describe("true if the user wants it cheap: 'cheap', 'sasta', 'budget wala', 'kam paise mein'"),
+  fast: z.boolean().describe("true if the user wants it quickly: 'quick', 'fast', 'jaldi', 'abhi chahiye', 'asap'"),
   quantity: z.number().nullable(),
   people: z.number().nullable(),
   contradiction: z

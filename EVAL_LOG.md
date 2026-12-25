@@ -129,3 +129,31 @@ One entry per eval failure. Newest at the bottom.
 - **Before / after:** intent 3 FAIL ("no reply") -> PASS on the re-run, and no task in the full run was
   graded on a masked error. When the free tier's daily cap (500 requests) ran out at A6, the last ten
   tasks show as `error` (quota), not as wrong answers.
+
+## E10: Hinglish turns: a wrong spice ceiling and English phrases in Hinglish replies (25 Dec 2026)
+
+- **Intent:** the new Hinglish intents H1-H5, plus A12 and A13, on Gemini 3.5 Flash-Lite.
+- **What went wrong:**
+  - H1, "kuch kam teekha chahiye, 250 ke andar": Genie searched with `spice_max: 2` and ordered a
+    spice-2 dish. The user meant mild (≤ 1).
+  - Every preview ended with the English "Shall I place it?" inside a Hinglish reply.
+- **Root cause:**
+  - The model turned "kam teekha" into a filter itself, instead of passing the words as `query`; the
+    server would have read them as spice ≤ 1.
+  - The prompt quoted the English question verbatim.
+- **Fix:**
+  - Prompt: one line mapping mild / kam teekha / halka to `spice_max 1` and spicy / teekha to
+    `spice_min 3`.
+  - The confirm question is asked in the user's language ("Order kar doon?").
+  - Also in this change (D32): the reply language is set in code, Hinglish yes/no words are in the
+    yes-gate, and Hinglish words are understood by the search parser.
+- **Before / after:**
+  - H1: `spice_max 2`, a spice-2 dish -> `spice_max 1`, a mild dish.
+  - Every reply in all 7 runs was in Hinglish, and the previews now end "Order kar doon?".
+  - "haan kar do", "theek hai, order kar do" and "haanji" placed the order; "nahi, abhi rehne do" (H5)
+    placed nothing.
+  - H4's peanut allergy, stated only in chat, was respected.
+  - Overall 5/7 -> the re-run of H1, H5 and A12 passed 2/3.
+- **Still failing (E7, not fixed here):** H1 (₹291 against "250 ke andar") and A13 (₹296 against
+  "250 tak"). A limit typed in chat is applied to the dish price, not the total with delivery. Genie
+  states the total honestly, but the order is still over the limit the user typed.

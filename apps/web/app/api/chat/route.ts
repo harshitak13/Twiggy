@@ -21,7 +21,8 @@ export async function POST(req: Request) {
   const messages = await safeValidateUIMessages<GenieMessage>({ messages: body.data.messages, metadataSchema: GenieMetadata.optional() });
   if (!messages.success) return Response.json({ error: "bad_request", message: messages.error.message }, { status: 400 });
 
-  const turn = { messages: messages.data, mcpUrl: `${config().API_BASE_URL}/mcp`, mcpToken: session.mcpToken };
+  // The one place Genie reads the real clock (for the meal-time hint in the prompt).
+  const turn = { messages: messages.data, mcpUrl: `${config().API_BASE_URL}/mcp`, mcpToken: session.mcpToken, now: new Date() };
   let stream: ReadableStream<UIMessageChunk>;
   try {
     stream = await runGenieTurn({ ...turn, model: primaryModel() });

@@ -11,6 +11,9 @@ import { readToolResult, type ToolOutcome } from "@/lib/toolResult";
 // Genie turns run exactly as the chat route runs them, and server-side checks over MCP.
 
 export const API = process.env.LOCAL_API_URL ?? "http://localhost:4100";
+// The local API's clock starts at lunchtime (apps/api/scripts/local-api.ts); Genie's meal-time
+// hint uses the same time, so it doesn't suggest dinner while only the daytime places are open.
+export const LOCAL_API_NOW = new Date(process.env.NOW_OVERRIDE ?? "2026-12-23T13:00:00+05:30");
 // Same "provider:model" spec as GENIE_MODEL. Groq by default: Gemini's free tier allows 20 requests
 // a day, less than one run of this file (EVAL_LOG.md E2).
 export const realModel = (): LanguageModel => modelFrom(process.env.E2E_MODEL ?? "groq:openai/gpt-oss-120b");
@@ -28,7 +31,7 @@ export type Conversation = { token: string; model: LanguageModel; messages: Geni
 /** One user message and Genie's complete reply. */
 export async function say(chat: Conversation, text: string): Promise<GenieMessage> {
   chat.messages.push({ id: `u${chat.messages.length}`, role: "user", parts: [{ type: "text", text }] });
-  const stream = await runGenieTurn({ messages: chat.messages, mcpUrl: `${API}/mcp`, mcpToken: chat.token, model: chat.model });
+  const stream = await runGenieTurn({ messages: chat.messages, mcpUrl: `${API}/mcp`, mcpToken: chat.token, model: chat.model, now: LOCAL_API_NOW });
   let reply: GenieMessage | undefined;
   for await (const message of readUIMessageStream<GenieMessage>({ stream })) reply = message;
   if (!reply) throw new Error("Genie sent no reply");
@@ -73,7 +76,7 @@ export function scriptedModel(script: Array<{ tool: string; input: Record<string
       content: [
         {
           type: "text",
-          text: JSON.stringify({ kind: "food_request", wants_usual: false, food: "masala dosa", restaurant: null, budget: null, max_eta_minutes: null, spice: null, quantity: null, people: null, contradiction: null }),
+          text: JSON.stringify({ kind: "food_request", wants_usual: false, food: "masala dosa", restaurant: null, budget: null, max_eta_minutes: null, cheap: false, fast: false, spice: null, quantity: null, people: null, contradiction: null }),
         },
       ],
       finishReason: { unified: "stop", raw: undefined },

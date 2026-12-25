@@ -23,10 +23,14 @@ export type ParsedQuery = {
   ignored: string[];
 };
 
-const SPICY = new Set(["spicy", "hot", "fiery", "teekha", "tikha"]);
+const SPICY = new Set(["spicy", "hot", "fiery", "teekha", "tikha", "mirchi", "mirch"]);
 const MILD = new Set(["mild", "light", "bland", "plain"]);
-const NEGATORS = new Set(["no", "without", "avoid", "excluding", "except", "minus"]);
-const VEG = new Set(["veg", "vegetarian", "veggie"]);
+// "less spicy", and in Hinglish "kam teekha", "halka teekha" (lightly spicy).
+const LESS = new Set(["not", "less", "non", "kam", "halka"]);
+const NEGATORS = new Set(["no", "without", "avoid", "excluding", "except", "minus", "bina"]);
+// Hindi puts the "no" after the word: "moongfali mat daalna", "paneer nahi", "teekha nahi".
+const AFTER_NEGATORS = new Set(["nahi", "nahin", "mat"]);
+const VEG = new Set(["veg", "vegetarian", "veggie", "shakahari"]);
 const CAN_NOT_LOOSEN = new Set(["nonveg", "non"]);
 
 // Words that carry no searchable meaning in this catalogue (no meal-time or group-size data).
@@ -39,7 +43,12 @@ const STOP_WORDS = new Set(
     "option options any good best today now tonight lunch dinner breakfast snack snacks brunch " +
     "one two three four five six people person persons office home party team family kids friends " +
     "very extra really super quick fast deliver delivery delivered arrive arrives arriving " +
-    "allergic allergy allergies intolerant also just bit little more less not only pure"
+    "allergic allergy allergies intolerant also just bit little more less not only pure " +
+    // Hinglish filler, and "sasta" / "jaldi" (cheap / quick): there's no number in them to filter by,
+    // and as search terms they would match no dish at all.
+    "kuch koi khana khaana chahiye chahie chaiye bhai bhaiya yaar ke ki ka se mein mai andar tak mujhe hume humein " +
+    "liye aur wala wale wali sasta saste sasti cheap cheapest affordable jaldi abhi bhej bhejo do dena de dijiye " +
+    "karo kar accha acha bas ek mil jayega jaye sa si hai hain chalega daalna dalna kam halka nahi nahin mat"
   ).split(/\s+/),
 );
 
@@ -59,7 +68,7 @@ export function parseSearchQuery(query: string): ParsedQuery {
   let text = query.toLowerCase();
 
   // Time first, so "within 30 minutes" isn't read as a price of ₹30.
-  text = text.replace(/(\d{1,3})\s*(?:mins?|minutes)\b/g, (_m, n: string) => {
+  text = text.replace(/(\d{1,3})\s*(?:mins?|minutes?)\b/g, (_m, n: string) => {
     result.maxEtaMinutes = minOf(result.maxEtaMinutes, Number(n));
     return " ";
   });
@@ -70,6 +79,12 @@ export function parseSearchQuery(query: string): ParsedQuery {
       return " ";
     },
   );
+
+  // Hinglish puts the limit after the number: "300 ke andar", "250 tak", "500 se kam".
+  text = text.replace(/(?:rs\.?|₹)?\s*(\d{2,6})\s*(?:rs\.?|rupees?|rupaye)?\s*(?:ke andar|ke neeche|tak|se kam)\b/g, (_m, n: string) => {
+    result.maxPrice = minOf(result.maxPrice, Number(n));
+    return " ";
+  });
 
   const tokens = text.split(/[^a-z0-9]+/).filter(Boolean);
   for (let i = 0; i < tokens.length; i++) {
@@ -96,6 +111,13 @@ export function parseSearchQuery(query: string): ParsedQuery {
       }
       continue;
     }
+    // "moongfali mat daalna", "paneer nahi", "teekha nahi"
+    if (next !== undefined && AFTER_NEGATORS.has(next) && (normaliseAllergen(token).length > 0 || SPICY.has(token))) {
+      if (SPICY.has(token)) result.spiceMax = minOf(result.spiceMax, 1);
+      else allergens.push(normaliseAllergen(token));
+      i += 1;
+      continue;
+    }
     // "allergic to soy"
     if (token === "allergic" && next === "to" && afterNext !== undefined && normaliseAllergen(afterNext).length > 0) {
       allergens.push(normaliseAllergen(afterNext));
@@ -108,8 +130,8 @@ export function parseSearchQuery(query: string): ParsedQuery {
       i += 1;
       continue;
     }
-    // "not spicy", "less spicy", "non spicy"
-    if ((token === "not" || token === "less" || token === "non") && next !== undefined && SPICY.has(next)) {
+    // "not spicy", "less spicy", "non spicy", "kam teekha"
+    if (LESS.has(token) && next !== undefined && SPICY.has(next)) {
       result.spiceMax = minOf(result.spiceMax, 1);
       i += 1;
       continue;

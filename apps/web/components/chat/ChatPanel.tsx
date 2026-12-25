@@ -4,6 +4,7 @@ import { Fragment, useEffect, useRef, useState } from "react";
 import type { GenieMessage } from "@/lib/chatMessage";
 import { MessageView } from "./MessageView";
 import type { StatusNote } from "./useOrderStream";
+import { useReadAloud, useVoiceInput } from "./useVoice";
 
 type Props = {
   messages: GenieMessage[];
@@ -18,12 +19,29 @@ type Props = {
 export function ChatPanel({ messages, notes, busy, error, onSend, onStop }: Props) {
   const [input, setInput] = useState("");
   const bottom = useRef<HTMLDivElement>(null);
+  // A finished spoken sentence is sent like a typed one: same route, same yes-gate.
+  const voice = useVoiceInput((text) => {
+    if (!busy) onSend(text);
+  });
+  const readAloud = useReadAloud(messages, busy);
 
   // Keep the newest message in view while it streams.
   useEffect(() => bottom.current?.scrollIntoView({ behavior: "smooth" }), [messages, notes]);
 
   return (
     <section className="flex h-full min-h-0 flex-col">
+      <div className="flex justify-end border-b px-3 py-1 text-sm">
+        <button
+          type="button"
+          onClick={readAloud.toggle}
+          disabled={!readAloud.supported}
+          aria-pressed={readAloud.enabled}
+          title={readAloud.supported ? "Read Genie's replies aloud" : "This browser can't read text aloud"}
+          className="rounded px-2 py-1 text-neutral-600 hover:bg-neutral-100 disabled:opacity-40"
+        >
+          {readAloud.enabled ? "🔊 Reading replies" : "🔈 Read replies"}
+        </button>
+      </div>
       <div className="flex-1 space-y-3 overflow-y-auto p-4">
         {messages.length === 0 && (
           <p className="mt-20 text-center text-neutral-500">Tell Genie what you feel like eating, e.g. “something spicy under ₹400”.</p>
@@ -41,6 +59,7 @@ export function ChatPanel({ messages, notes, busy, error, onSend, onStop }: Prop
           </Fragment>
         ))}
         {error && <p className="text-sm text-red-600">Genie hit a problem: {error.message}. Try sending again.</p>}
+        {voice.error && <p className="text-sm text-amber-700">{voice.error}</p>}
         <div ref={bottom} />
       </div>
       <form
@@ -52,10 +71,22 @@ export function ChatPanel({ messages, notes, busy, error, onSend, onStop }: Prop
           setInput("");
         }}
       >
+        <button
+          type="button"
+          onClick={voice.listening ? voice.stop : voice.start}
+          disabled={!voice.supported || busy}
+          aria-pressed={voice.listening}
+          aria-label={voice.listening ? "Stop listening" : "Speak to Genie"}
+          title={voice.supported ? "Speak (English or Hinglish)" : "Voice input needs Chrome or Edge; type instead"}
+          className={`rounded border px-3 disabled:opacity-40 ${voice.listening ? "animate-pulse border-red-500 text-red-600" : ""}`}
+        >
+          {voice.listening ? "■" : "🎤"}
+        </button>
         <input
-          value={input}
+          value={voice.listening ? voice.interim : input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="Ask Genie…"
+          readOnly={voice.listening}
+          placeholder={voice.listening ? "Listening…" : "Ask Genie…"}
           className="flex-1 rounded border px-3 py-2"
         />
         {busy ? (

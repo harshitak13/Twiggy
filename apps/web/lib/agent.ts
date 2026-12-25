@@ -6,6 +6,7 @@ import type { Decision, GenieMessage, GenieMetadata } from "./chatMessage";
 import { checkPlace, classifyReply, conversationState, lastExchange, nextState, type GateState } from "./confirmGate";
 import { genieInstructions } from "./genie-prompt";
 import { decide, extractSlots, wantsUsuals, type Slots } from "./intent";
+import { replyLanguage } from "./language";
 import { readToolResult } from "./toolResult";
 
 // One Genie turn. The tools come from the API's /mcp, called with the user's own tg_ token: the
@@ -17,11 +18,13 @@ export type GenieTurn = {
   mcpUrl: string;
   mcpToken: string;
   model: LanguageModel;
+  // The time for the meal-time hint. The chat route passes the real clock; tests pass a fixed one.
+  now: Date;
 };
 
 const MAX_STEPS = 10;
 
-export async function runGenieTurn({ messages, mcpUrl, mcpToken, model }: GenieTurn): Promise<ReadableStream<UIMessageChunk>> {
+export async function runGenieTurn({ messages, mcpUrl, mcpToken, model, now }: GenieTurn): Promise<ReadableStream<UIMessageChunk>> {
   const client = await createMCPClient({
     transport: { type: "http", url: mcpUrl, headers: { Authorization: `Bearer ${mcpToken}` }, redirect: "error" },
   });
@@ -64,7 +67,7 @@ export async function runGenieTurn({ messages, mcpUrl, mcpToken, model }: GenieT
     const asking = decision.action === "ask";
     const result = streamText({
       model,
-      instructions: genieInstructions({ profile, decision, slots, usuals, offeredUsual }),
+      instructions: genieInstructions({ profile, decision, slots, usuals, offeredUsual, language: replyLanguage(userText), now }),
       messages: asking
         ? await convertToModelMessages(textOnly(messages))
         : await convertToModelMessages(messages, { tools, ignoreIncompleteToolCalls: true }),

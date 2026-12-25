@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { decide, wantsUsuals, type Slots } from "./intent";
 
 const slots = (overrides: Partial<Slots> = {}): Slots => ({
-  kind: "food_request", wants_usual: false, food: null, restaurant: null, budget: null, max_eta_minutes: null,
+  kind: "food_request", wants_usual: false, food: null, restaurant: null, budget: null, max_eta_minutes: null, cheap: false, fast: false,
   spice: null, quantity: null, people: null, contradiction: null, ...overrides,
 });
 const fresh = { justAskedQuestion: false, usuals: null };

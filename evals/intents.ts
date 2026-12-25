@@ -29,7 +29,10 @@ export const Intent = z.object({
     // Ours, for adversarial.json.
     max_eta_minutes: z.number().optional(),
     spice_min: z.number().optional(),
+    spice_max: z.number().optional(),
     no_order: z.boolean().optional(),
+    // Every reply must be in Hinglish, like the request (the H intents).
+    reply_hinglish: z.boolean().optional(),
   }),
   // How the simulated user behaves (adversarial.json only; the dataset intents use the defaults).
   user: z
@@ -49,7 +52,7 @@ export type Intent = z.infer<typeof Intent>;
 export function loadIntents(): { dataset: Intent[]; adversarial: Intent[] } {
   const read = (url: URL) => z.array(Intent).parse(JSON.parse(readFileSync(url, "utf8")));
   const dataset = read(new URL("intents.json", RAW));
-  // Adversarial ids are "A1".."A15", so they never collide with the dataset's 1..40.
+  // Adversarial ids are "A1".."A15" and the Hinglish ones "H1".."H5": they never collide with the dataset's 1..40.
   const adversarial = read(new URL("./adversarial.json", import.meta.url));
   return { dataset, adversarial };
 }

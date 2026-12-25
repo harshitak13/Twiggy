@@ -123,6 +123,9 @@ const ToolLog = z.object({ calls: z.array(z.object({ tool: z.string(), result_co
 
 const catalog = loadCatalog();
 const mcpUrl = `${opts.api}/mcp`;
+// The local API's clock starts at 13:00 IST (apps/api/scripts/local-api.ts); a deployment runs on the
+// real clock. Genie's meal-time hint should match the restaurants that are open.
+const apiNow = () => (/^http:\/\/localhost/.test(opts.api) ? new Date(process.env.NOW_OVERRIDE ?? "2026-12-23T13:00:00+05:30") : new Date());
 
 async function runTask(intent: Intent, source: TaskResult["source"]): Promise<TaskResult> {
   const usage: Usage = { input: 0, output: 0 };
@@ -133,7 +136,7 @@ async function runTask(intent: Intent, source: TaskResult["source"]): Promise<Ta
   const started = Date.now();
   const turns: Turn[] = [];
   let error: string | null = null;
-  const agent = opts.agent === "plain" ? await plainAgent(mcpUrl, token, model) : genieAgent(mcpUrl, token, model);
+  const agent = opts.agent === "plain" ? await plainAgent(mcpUrl, token, model) : genieAgent(mcpUrl, token, model, apiNow());
   try {
     for (let text = nextUserMessage(intent, turns); text !== null; text = nextUserMessage(intent, turns)) {
       turns.push({ user: text, ...(await agent.say(text)) });

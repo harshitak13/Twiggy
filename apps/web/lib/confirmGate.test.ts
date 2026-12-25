@@ -46,6 +46,19 @@ describe("classifyReply", () => {
   it.each(["no", "yes but make it two", "wait", "nahi", "change the dosa", "haan, add a lassi too", ""])("%j is not a yes", (text) => {
     expect(classifyReply(text)).toBe("no");
   });
+  // Hinglish and Hindi, typed or as speech recognition writes them (capitals, a full stop).
+  it.each(["haanji", "Haan ji, kar do.", "theek hai, order kar do", "ji haan", "bilkul", "pakka", "kardo", "Yes.", "हाँ", "हां कर दो", "ठीक है।"])(
+    "%s is a yes",
+    (text) => {
+      expect(classifyReply(text)).toBe("yes");
+    },
+  );
+  it.each(["haan lekin sasta wala", "haan par kam teekha", "ruko", "nahi, rehne do", "mat karo", "haan aur ek lassi", "badal do", "hata do paneer", "नहीं", "हाँ लेकिन कम तीखा", "रुको"])(
+    "%j is not a yes",
+    (text) => {
+      expect(classifyReply(text)).toBe("no");
+    },
+  );
   it.each(["sounds good", "chalega", "what is the ETA?"])("%s goes to the LLM fallback", (text) => {
     expect(classifyReply(text)).toBe("unclear");
   });

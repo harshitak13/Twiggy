@@ -477,3 +477,36 @@ One entry per design decision. Newest at the bottom.
   `preview_order { deliver_to }` returning a normal preview could make a client believe the address
   changed. On a read-only tool they change nothing (the profile still decides; docs/REDTEAM.md checks
   this), and refusing a stray `diet` there would cost a careless judge's LLM a retry for no safety gain.
+
+## D32: Hinglish is handled in code where it matters, and voice is only another way to type (25 Dec 2026)
+
+- **Decision:**
+  - **Reply language.** `replyLanguage()` reads the user's latest message (a word list of Roman Hindi, or
+    any Devanagari) and the prompt names the language for that turn. The model no longer has to decide.
+  - **Yes-gate.** `classifyReply()` has Hinglish and Devanagari yes words, and the Hinglish words for
+    "but / wait / change / less" (lekin, par, ruko, badal, kam, sasta) as not-yes. "haan lekin sasta wala"
+    is an edit, not a confirmation.
+  - **Server search.** `parseSearchQuery` reads "teekha", "kam teekha", "300 ke andar", "250 tak",
+    "40 minute mein", "moongfali mat daalna", and drops filler like "kuch", "khana" and "sasta". Before,
+    those words became search terms that matched nothing.
+  - **Voice.** It uses the browser's Web Speech API on the client only: `useVoiceInput` (en-IN) turns one
+    utterance into an ordinary chat message, and `useReadAloud` reads the text parts of each new reply.
+    Opening the mic stops reading aloud, so Genie can't hear itself.
+  - **Time of day.** `mealTimeHint(now)` adds the IST time and a meal (breakfast, lunch, evening snacks,
+    dinner, late night) to the prompt. `now` comes from the chat route.
+- **Alternatives:**
+  - Let the model mirror the language from a prompt rule. That was the state before this change, and it
+    still mixed English confirm phrases into Hinglish replies.
+  - Ask the slot extractor for the language: one more field on a cheap model, and not testable offline.
+  - A separate voice confirmation flow ("say 'confirm order' to place it").
+  - Server-side speech-to-text (Whisper, Google STT): an API key, an upload route, and audio stored on
+    our side.
+  - Hindi recognition (hi-IN): it writes Devanagari, which our search and dish names don't use.
+- **Why:**
+  - The language decides how every reply reads, so it should be a tested function, not a guess on each
+    turn.
+  - A voice yes must not be easier than a typed one. As a chat message it gets the same regex, the same
+    LLM fallback, the same amount check above ₹2000, and the same server confirmation id.
+  - The Web Speech API costs nothing, needs no key, and keeps audio off our servers. Its limits: it works
+    only in Chrome and Edge, and Chrome sends audio to Google. Firefox users get a disabled mic and type.
+  - en-IN recognises English and most Roman-script Hinglish well enough for short orders.

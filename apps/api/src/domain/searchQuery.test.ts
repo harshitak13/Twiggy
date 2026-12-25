@@ -1,6 +1,35 @@
 import { describe, expect, test } from "vitest";
 import { countMatchingTerms, matchesAllTerms, parseSearchQuery } from "./searchQuery.js";
 
+describe("Hinglish", () => {
+  test('"kuch teekha 300 ke andar, veg": spice, price and veg; the Hindi filler is not searched for', () => {
+    expect(parseSearchQuery("kuch teekha 300 ke andar, veg")).toMatchObject({ terms: [], spiceMin: 3, maxPrice: 300, vegOnly: true });
+  });
+
+  test('"kam teekha", "bina mirchi" and "halka teekha" set a spice ceiling', () => {
+    expect(parseSearchQuery("kam teekha paneer")).toMatchObject({ terms: ["paneer"], spiceMax: 1 });
+    expect(parseSearchQuery("bina mirchi kuch")).toMatchObject({ terms: [], spiceMax: 1 });
+    expect(parseSearchQuery("halka teekha dosa")).toMatchObject({ terms: ["dosa"], spiceMax: 1 });
+    expect(parseSearchQuery("kam teekha")).not.toHaveProperty("spiceMin");
+  });
+
+  test('"250 tak", "500 se kam" and "40 minute mein"', () => {
+    expect(parseSearchQuery("biryani 250 tak")).toMatchObject({ terms: ["biryani"], maxPrice: 250 });
+    expect(parseSearchQuery("500 se kam ka khana")).toMatchObject({ terms: [], maxPrice: 500 });
+    expect(parseSearchQuery("jaldi bhej do, 40 minute mein")).toMatchObject({ terms: [], maxEtaMinutes: 40 });
+  });
+
+  test('allergens: "bina moongfali", "moongfali mat daalna", "paneer nahi"', () => {
+    expect(parseSearchQuery("bina moongfali ke")).toMatchObject({ terms: [], extraAllergens: ["peanut"] });
+    expect(parseSearchQuery("teekha khana chahiye, moongfali mat daalna")).toMatchObject({ terms: [], spiceMin: 3, extraAllergens: ["peanut"] });
+    expect(parseSearchQuery("biryani, paneer nahi")).toMatchObject({ terms: ["biryani"], extraAllergens: ["dairy"] });
+  });
+
+  test('"sasta", "jaldi" and "shakahari": no search term that would match nothing', () => {
+    expect(parseSearchQuery("bhai kuch sasta shakahari khana jaldi chahiye")).toMatchObject({ terms: [], vegOnly: true });
+  });
+});
+
 describe("parseSearchQuery on the dataset's intents", () => {
   test("intent 1: spicy, price cap, ETA, allergen and veg all extracted; no leftover words", () => {
     expect(

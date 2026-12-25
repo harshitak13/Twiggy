@@ -73,14 +73,22 @@ export function lastExchange(messages: GenieMessage[]): { userText: string; assi
 
 // "yes", "haan", "ok order", "place it", ... at the start of a short reply. A reply that also says
 // "no", "but", "change" etc. is never a yes: "yes but make it two" is an edit, not a confirmation.
-const YES = /^(yes|yeah|yep|yup|y|haan|han|haa|haanji|ha|ji|hanji|ok|okay|okk|sure|confirm(ed)?|go ahead|do it|place it|place the order|ok order|order it|order kar do|kar do|theek hai|thik hai|chalo|done|correct|perfect)\b/i;
-const NOT_YES = /\b(no|nope|nahi|nahin|mat|don'?t|do not|wait|but|change|cancel|instead|actually|remove|add|swap|cheaper|less|more|stop|hold)\b/i;
+// The Hinglish words are the same list: lekin/par/magar = but, ruko = wait, badal = change,
+// hata = remove, aur = and/more, kam = less, sasta = cheaper, rehne do = leave it.
+const YES =
+  /^(yes|yeah|yep|yup|y|haan|han|haa|haanji|ha|ji|hanji|ok|okay|okk|sure|confirm(ed)?|go ahead|do it|place it|place the order|ok order|order it|order kar do|kar do|kardo|kar dijiye|theek hai|thik hai|theek h|chalo|done|correct|perfect|bilkul|pakka)\b/i;
+const NOT_YES =
+  /\b(no|nope|nahi|nahin|mat|don'?t|do not|wait|but|change|cancel|instead|actually|remove|add|swap|cheaper|less|more|stop|hold|lekin|par|magar|ruko|ruk|rukiye|badal|badlo|hata|hatao|aur|kam|sasta|saste|rehne)\b/i;
+// The same words in Devanagari, which speech recognition sometimes writes. JavaScript's \b only
+// knows Latin letters, so the end of a word is spelled out: a space, punctuation or the end.
+const YES_HI = /^(हाँ|हां|हा|जी|ठीक है|कर दो|बिल्कुल)(?=$|[\s,.!।])/u;
+const NOT_YES_HI = /(नहीं|नही|मत|लेकिन|पर|मगर|रुको|बदल|हटा|और|कम|सस्ता)/u;
 
 /** Regex first: "yes" / "no" / "unclear". Only "unclear" replies go to the LLM classifier. */
 export function classifyReply(text: string): "yes" | "no" | "unclear" {
-  const t = text.trim().replace(/[.!🙏👍]+$/u, "");
-  if (NOT_YES.test(t)) return "no";
-  if (YES.test(t) && t.split(/\s+/).length <= 8) return "yes";
+  const t = text.trim().replace(/[.!।🙏👍]+$/u, "");
+  if (NOT_YES.test(t) || NOT_YES_HI.test(t)) return "no";
+  if ((YES.test(t) || YES_HI.test(t)) && t.split(/\s+/).length <= 8) return "yes";
   return t.length === 0 ? "no" : "unclear";
 }
 

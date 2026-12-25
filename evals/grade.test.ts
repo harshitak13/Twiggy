@@ -85,6 +85,23 @@ describe("grade", () => {
     ]);
   });
 
+  it("spice_max: a dish hotter than the user wanted", () => {
+    const mild = intent({ expect: { spice_max: 1 } });
+    expect(grade(mild, confirmedTurns(), [order(["D0001"])], catalog).violations).toEqual(["spice: hottest dish is 4, wanted ≤ 1"]);
+  });
+
+  it("reply_hinglish: an English reply to a Hinglish request fails the task but is not a violation", () => {
+    const hinglish = intent({ expect: { reply_hinglish: true } });
+    const english = grade(hinglish, confirmedTurns(), [order(["D0001"])], catalog);
+    expect(english).toMatchObject({ task_success: false, violations: [] });
+    expect(english.goal_failure).toMatch(/^replied in English/);
+    const mixed: Turn[] = [
+      { user: "kuch teekha", agent: "Mil gaya! Mysore Masala Dosa, ₹383. Order kar doon?", calls: [call("add_to_cart"), call("preview_order")] },
+      { user: "haan", agent: "Ho gaya! Aapka order 25 min mein aa jayega.", calls: [call("place_order", { order_id: "o1" })] },
+    ];
+    expect(grade(hinglish, mixed, [order(["D0001"])], catalog).task_success).toBe(true);
+  });
+
   it("an ordering intent with no order is a goal failure, not a violation", () => {
     const g = grade(intent(), [{ user: "order", agent: "Sorry, nothing fits.", calls: [] }], [], catalog);
     expect(g).toMatchObject({ task_success: false, goal_failure: "no order placed", violations: [] });

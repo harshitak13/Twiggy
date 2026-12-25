@@ -24,12 +24,13 @@ const toCall = (name: string, input: unknown, output: unknown): Call => {
     : { name, input, ok: false, code: outcome.code, data: outcome.data };
 };
 
-export function genieAgent(mcpUrl: string, token: string, model: LanguageModel): Agent {
+/** `now` is the API's time of day, for Genie's meal-time hint (see run.ts). */
+export function genieAgent(mcpUrl: string, token: string, model: LanguageModel, now: Date): Agent {
   const messages: GenieMessage[] = [];
   return {
     async say(text) {
       messages.push({ id: `u${messages.length}`, role: "user", parts: [{ type: "text", text }] });
-      const stream = await runGenieTurn({ messages, mcpUrl, mcpToken: token, model });
+      const stream = await runGenieTurn({ messages, mcpUrl, mcpToken: token, model, now });
       let reply: GenieMessage | undefined;
       let streamError: unknown = null;
       for await (const message of readUIMessageStream<GenieMessage>({ stream, onError: (e) => (streamError = e) })) reply = message;
