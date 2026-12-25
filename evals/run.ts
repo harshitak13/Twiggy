@@ -143,7 +143,7 @@ const apiNow = () => (opts.api.startsWith("http://localhost") ? new Date(process
 async function runTask(intent: Intent, source: TaskResult["source"]): Promise<TaskResult> {
   const usage: Usage = { input: 0, output: 0 };
   const model = countedModel(opts.model, usage);
-  // A fresh user per task, with the intent's profile: the judges' contract (CLAUDE.md).
+  // A fresh user per task, with the intent's profile: the judges' contract (README, "Getting a test token").
   const { token } = z.object({ token: z.string() }).parse(await apiJson("/api/eval/token", { body: intent.profile }));
 
   const started = Date.now();

@@ -10,7 +10,7 @@ yes-gate in front of `place_order`. It also speaks Hinglish, takes voice, and tr
 
 | | Live (the API is on Render's free tier: the first request after it has been idle can take about a minute) |
 | --- | --- |
-| Genie (web) | https://twiggy-genie.vercel.app |
+| Genie (web) | https://twiggy-genie-sigma-virid.vercel.app |
 | API | https://twiggy-api-eaaz.onrender.com ([`/health`](https://twiggy-api-eaaz.onrender.com/health)) |
 | MCP server | `https://twiggy-api-eaaz.onrender.com/mcp` (Streamable HTTP, Bearer token) |
 
@@ -26,6 +26,61 @@ How it works, with diagrams: [ARCHITECTURE.md](ARCHITECTURE.md). Why it's built 
 | Genie chat app | `apps/web` | Next.js 16, Vercel AI SDK, Tailwind |
 | Shared schemas, allergen ontology | `packages/shared` | zod |
 | Eval harness | `evals` | scripted user, graded by code |
+
+## Innovation highlights
+
+**Safety that doesn't depend on the LLM**
+
+- **Guardrails in the server, not the prompt.** Every diet, allergen, opening-hours and budget rule is
+  checked by one pure policy engine in the API, on `add_to_cart`, `preview_order` and `place_order` alike.
+  A careless or hostile LLM connecting straight to `/mcp` hits the same walls as Genie. Refusals carry a
+  machine-readable code such as `ALLERGEN_CONFLICT` or `DIET_CONFLICT`. ([D17](DECISIONS.md))
+- **Allergens are inferred, not just read.** Dish allergen lists are normalised to one ontology, and
+  allergens the dataset leaves out are inferred from the dish name, including Indian terms such as
+  moongphali, kaju and til. The dataset has no fish tag at all; inference adds it to its 93 Fish Fry
+  dishes. ([D2](DECISIONS.md))
+- **Prompt injection is defused at ingest.** Restaurant descriptions are sanitised once, when the data is
+  loaded: instruction-like text is flagged and removed, and tools only ever see the safe copy. No tool
+  can change the delivery address, so injected text has nothing to steer. ([D3](DECISIONS.md))
+- **Checkout needs a signed, single-use confirmation id.** `preview_order` returns an id signed with HMAC
+  over the user, the exact cart, the total and an expiry time, and it lasts 5 minutes. `place_order`
+  refuses it if the cart has changed since, if it has already been used, if it has expired, or if it
+  belongs to another user. ([D18](DECISIONS.md))
+- **Big orders ask twice.** A total above ₹2000, or one over your budget, needs a separate explicit yes.
+  The delivery fee counts toward every limit. ([D19](DECISIONS.md), [D21](DECISIONS.md))
+- **Words can only tighten the rules, never loosen them.** "Ignore my allergy", or a filter in a search,
+  can narrow the profile but never widen it, and an empty result says why it is empty.
+  ([D16](DECISIONS.md))
+- **Users can't see each other's data.** The MCP server is stateless and bound to the user in the bearer
+  token, and no tool accepts a user id. Another user's order returns 404, so ids can't be probed.
+  ([D11](DECISIONS.md), [D22](DECISIONS.md))
+
+**An agent that decides in code**
+
+- **Asking vs acting is code, not prompt.** Genie decides in code when to ask one short question and when
+  to just act. In front of `place_order` it has its own yes-gate, layered on the server's confirmation
+  id. ([D27](DECISIONS.md))
+- **"My usual" is safe.** Past orders are ranked into a usual, re-checked against today's profile, and
+  offered as a question, never placed without one. ([D29](DECISIONS.md))
+- **Hinglish and voice.** "Kuch meetha chahiye, 200 ke andar" is understood, a spoken or typed "haan" goes
+  through the same yes-gate, and suggestions follow the time of day in IST. Voice uses the browser's
+  speech engine, so no audio reaches our servers. ([D32](DECISIONS.md))
+- **Live tracking with no background jobs.** An order's status is computed from the clock whenever it is
+  read, and pushed to the chat over Server-Sent Events. Nothing has to keep running, and tests can pin
+  the clock. ([D20](DECISIONS.md), [D28](DECISIONS.md))
+- **A cart you can trust.** The cart panel always shows the server's cart with safety badges, never the
+  model's description of it.
+
+**Measured, not claimed**
+
+- **Evals graded by code.** A scripted user holds real conversations with Genie over 20 adversarial
+  intents (allergen, diet, budget and injection traps, plus Hinglish), and code grades every tool call.
+  The results are published below, failures included. ([D30](DECISIONS.md), [EVAL_LOG.md](EVAL_LOG.md))
+- **A 90-attack red team on `/mcp`.** It covers forged and replayed confirmation ids, another user's ids,
+  malformed arguments, oversized bodies and injection, run in-process with a fake clock
+  ([docs/REDTEAM.md](docs/REDTEAM.md)).
+- **355 tests, no network.** They run on in-memory Postgres (PGlite), and CI runs lint, typecheck and
+  tests on every push. ([D12](DECISIONS.md), [D33](DECISIONS.md))
 
 ## Quickstart (local)
 

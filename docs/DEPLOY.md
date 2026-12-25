@@ -22,7 +22,7 @@ How it runs in production (DECISIONS.md D4, D24):
 | `JWT_SECRET` | yes | 32+ random characters (`openssl rand -base64 32`) |
 | `CONFIRMATION_SECRET` | yes | 32+ random characters, different from `JWT_SECRET` |
 | `TRUST_PROXY` | yes | `1` (one platform proxy in front of us; makes rate limits per client) |
-| `CORS_ORIGINS` | once the web app is live | the Genie URL, e.g. `https://twiggy-genie.vercel.app` (comma-separated for several) |
+| `CORS_ORIGINS` | once the web app is live | the Genie URL, e.g. `https://twiggy-genie-sigma-virid.vercel.app` (comma-separated for several) |
 | `PORT` | no | set by the platform; don't override |
 | `SIM_SPEEDUP` | no | `1` for real time; `10` for a demo where an order is delivered in ~3 minutes |
 | `NOW_OVERRIDE` | no | pins the clock, e.g. `2026-12-27T13:00:00+05:30`. Every restaurant is closed 02:00 to 10:00 IST; see DECISIONS.md D14 before setting it on the eval deployment |

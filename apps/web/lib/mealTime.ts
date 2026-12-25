@@ -1,6 +1,6 @@
 // Time-of-day defaults for Genie's suggestions: someone who says "I'm hungry" at 8 am wants
 // breakfast, at midnight a late-night bite. India has one time zone, so IST is the user's clock.
-// Takes `now` as a parameter (CLAUDE.md); only the chat route reads the real clock.
+// Takes `now` as a parameter, so tests can pin it; only the chat route reads the real clock.
 
 export type Meal = "breakfast" | "lunch" | "evening snacks" | "dinner" | "late night";
 

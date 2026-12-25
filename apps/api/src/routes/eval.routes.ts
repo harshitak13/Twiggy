@@ -4,7 +4,7 @@ import type { Db } from "../db/client.js";
 import { rateLimit } from "../auth/rateLimit.js";
 import { createEvalUser } from "../services/user.service.js";
 
-// The judges' contract (CLAUDE.md). Public by design. The rate limit is generous enough for
+// The judges' contract (README, "Getting a test token"). Public by design. The rate limit is generous enough for
 // a test harness running tasks in parallel, but stops anyone filling the users table.
 export function evalRoutes(db: Db): Router {
   const router = Router();

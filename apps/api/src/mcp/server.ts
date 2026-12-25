@@ -30,7 +30,7 @@ import { runTool, type ToolContext } from "./result.js";
 // LLM was tricked into sending, can act for someone else.
 //
 // Tools only call services and format results. Every rule lives in the services and
-// guardrails/, so REST, MCP and Genie behave the same (CLAUDE.md).
+// guardrails/, so REST, MCP and Genie behave the same.
 
 export type McpDeps = { db: Db; now: () => Date; settings: CheckoutSettings };
 

@@ -17,7 +17,7 @@ export type PromptInput = {
   offeredUsual: UsualsOutput["suggestion"];
   // Decided in code from the user's latest message (lib/language.ts).
   language: ReplyLanguage;
-  // For the time-of-day hint; passed in, never read here (CLAUDE.md).
+  // For the time-of-day hint; passed in, never read here, so tests can pin it.
   now: Date;
 };
 
