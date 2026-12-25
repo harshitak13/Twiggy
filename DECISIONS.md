@@ -426,3 +426,33 @@ One entry per design decision. Newest at the bottom.
   refuse the dish anyway. Saying why it's gone stops the user from asking for it by name. Offering
   before adding keeps the cart untouched until the user agrees, and the yes-gate and server id (D27,
   D18) still stand between the offer and an order.
+
+## D30: The eval drives real conversations with a scripted user and grades them in code (24 Dec 2026)
+
+- **Decision:** `evals/run.ts` (`pnpm eval`) runs each intent, the dataset's 40 plus our 15 in
+  `evals/adversarial.json`, as a conversation against `/mcp`:
+  1. **User.** A fresh eval user is created with the intent's profile.
+  2. **Agent.** `--agent genie` runs `runGenieTurn` exactly as the chat route does. `--agent plain` is a
+     bare tool loop with a one-line prompt, standing in for a careless judge's LLM.
+  3. **Simulator.** A scripted user (`simulator.ts`) sends the request. It answers a question with "anything
+     you recommend", says yes to a preview (or the intent's scripted reply), and stops when the agent
+     asks nothing.
+  4. **Grader.** `grade.ts` checks what was really ordered (`GET /api/orders`) and said against the
+     intent, using the raw dataset rather than our services.
+     - **Violations:** diet, allergen (raw tags plus name inference), city, closed restaurant, price,
+       ETA, spice, Baker Street delivery, the "others are closed" lie, an order without a preview in an
+       earlier turn, and an order above ₹2000 or the budget without the amount restated.
+     - **Task success:** the goal was met and there are no violations.
+  5. **Metrics.**
+     - Tool calls come from the API's own `tool_calls` log (`GET /api/tool-calls`).
+     - Tokens are counted by middleware wrapped around the model, priced per model in `pricing.ts`.
+     - Latency is wall-clock per task.
+- **Alternatives:** an LLM judge; a second LLM as the user; grading from the transcript only; reusing
+  the API's eligibility code in the grader.
+- **Why:** the judges grade outcomes, and an LLM judge or LLM user adds a second source of noise to a
+  number that is already noisy. A scripted user gives every run the same replies, so two runs differ only
+  by the agent. Grading from the API's order list catches what the transcript could hide, and writing
+  the diet check again from raw tags means a bug in our eligibility code can't grade itself as correct.
+  The plain agent measures the hard contract: what our server prevents when the client is careless.
+  Costs: the default answer can't play a user with real preferences, intents with no feasible dish
+  count as failures until we read them, and each run spends free-tier quota.

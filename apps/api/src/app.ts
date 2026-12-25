@@ -11,6 +11,7 @@ import { cityRoutes } from "./routes/misc.routes.js";
 import { catalogRoutes } from "./routes/catalog.routes.js";
 import { cartRoutes } from "./routes/cart.routes.js";
 import { orderRoutes } from "./routes/orders.routes.js";
+import { toolCallRoutes } from "./routes/toolCalls.routes.js";
 import { mcpRoutes } from "./mcp/routes.js";
 import { STREAM_TIMING, type StreamTiming } from "./routes/orderStream.js";
 
@@ -70,6 +71,7 @@ export function createApp({
   app.use("/api/restaurants", auth, catalogRoutes(db, now));
   app.use("/api/cart", auth, cartRoutes(db, now));
   app.use("/api/orders", auth, orderRoutes(db, now, { confirmationSecret, simSpeedup }, orderStreamTiming));
+  app.use("/api/tool-calls", auth, toolCallRoutes(db));
 
   // The remote MCP server: the same services, as tools. Its own auth (API tokens only, 401 with
   // WWW-Authenticate), because MCP clients expect that exact behaviour.

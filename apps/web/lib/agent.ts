@@ -81,6 +81,11 @@ export async function runGenieTurn({ messages, mcpUrl, mcpToken, model }: GenieT
     return toUIMessageStream({
       stream: result.stream,
       originalMessages: messages,
+      // What the browser sees when the model call fails. The SDK's default is "An error occurred.",
+      // which hid a quota problem from the user and from the eval (EVAL_LOG.md E9).
+      onError: genieErrorText,
+      // Tool results keep their own text (refusals are results, not errors, anyway).
+      redactToolErrors: false,
       messageMetadata: ({ part }): GenieMetadata | undefined => {
         if (part.type === "start") return metadata;
         if (part.type === "finish-step" || part.type === "finish") return { ...metadata, toolLatencyMs: { ...latencyMs } };
@@ -91,6 +96,16 @@ export async function runGenieTurn({ messages, mcpUrl, mcpToken, model }: GenieT
     await client.close();
     throw error;
   }
+}
+
+const RATE_LIMITED = /429|quota|rate.?limit|RESOURCE_EXHAUSTED/i;
+
+/** A user-safe error line: says whether waiting will help, and never leaks keys or internals. */
+export function genieErrorText(error: unknown): string {
+  const message = error instanceof Error ? error.message : String(error);
+  return RATE_LIMITED.test(message)
+    ? "Genie's language model is rate limited (over its quota) right now. Try again in a minute."
+    : "Genie's language model failed on this message. Try sending it again.";
 }
 
 /** The conversation without tool calls and results: what an "ask" turn's model sees. */

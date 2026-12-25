@@ -114,3 +114,18 @@ One entry per eval failure. Newest at the bottom.
   `lib/agent.ts`), so there is nothing to call. Stream errors are logged server-side.
 - **Before / after:** 0/3 replies to "my usual please" after tool history -> 1/1 at once, plus e2e 9
   ("hi" with history), e2e 4 ("I'm hungry") and e2e 5 (hostile model) passing.
+
+## E9: Rate-limit errors were graded as "no reply to the user" (24 Dec 2026)
+
+- **Intent:** dataset intent 3 in the first full eval run on Gemini 3.1 Flash-Lite.
+- **What went wrong:** the task failed with "no reply to the user". The model hadn't misbehaved: it hit
+  the free tier's 15 requests per minute, and the eval graded the empty reply as an agent failure.
+- **Root cause:** `toUIMessageStream` masks errors as "An error occurred." by default, so neither the
+  browser nor the eval could tell a quota error from a model failure. The eval also had no throttle.
+- **Fix:** `genieErrorText()` in `apps/web/lib/agent.ts` sends a readable message (rate limited vs other
+  failure) to the user. The eval's Genie adapter throws on any stream error, so the task is retried
+  (up to 3 times, with a fresh user) or recorded as an `error`, never as a wrong answer. A `--rpm` throttle
+  in the model middleware spaces request starts.
+- **Before / after:** intent 3 FAIL ("no reply") -> PASS on the re-run, and no task in the full run was
+  graded on a masked error. When the free tier's daily cap (500 requests) ran out at A6, the last ten
+  tasks show as `error` (quota), not as wrong answers.

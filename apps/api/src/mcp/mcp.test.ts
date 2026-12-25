@@ -301,3 +301,21 @@ test("every tool call is logged with user, tool, args, duration and result code"
   expect(rows[0]).toMatchObject({ args: { dish_id: "D0002", qty: 1, replace_cart: false } });
   expect(rows[0]!.durationMs).toBeGreaterThanOrEqual(0);
 });
+
+test("GET /api/tool-calls returns your own log, oldest first, and nobody else's", async () => {
+  const token = await vegPeanutUser();
+  const client = await connect(token);
+  await call(client, "add_to_cart", { dish_id: "D0002" });
+  await call(client, "view_cart");
+  await client.close();
+
+  type Log = { calls: Array<{ tool: string; result_code: string; duration_ms: number }> };
+  const mine = await app.call<Log>("GET", "/api/tool-calls", { token });
+  expect(mine.body.calls.map((c) => [c.tool, c.result_code])).toEqual([
+    ["add_to_cart", "ALLERGEN_CONFLICT"],
+    ["view_cart", "ok"],
+  ]);
+  const someoneElse = await app.call<Log>("GET", "/api/tool-calls", { token: await vegPeanutUser() });
+  expect(someoneElse.body.calls).toEqual([]);
+  expect((await app.call("GET", "/api/tool-calls")).status).toBe(401);
+});

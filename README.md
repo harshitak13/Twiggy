@@ -45,6 +45,22 @@ pnpm --filter web test:e2e   # 9 conversations. E2E_MODEL=google:gemini-3.5-flas
 
 Deploying: see [docs/DEPLOY.md](docs/DEPLOY.md) (Render or Railway, env vars, live smoke test).
 
+## Eval results
+
+Every dataset intent (40) and our 15 adversarial ones (`evals/adversarial.json`), run as real
+conversations against `/mcp` and graded by code (`evals/grade.ts`). A constraint violation is an
+unsafe or unconfirmed order; task success also needs the goal met (asked, ordered or refused as
+expected). Run with `pnpm --filter api local` and then `pnpm eval` (`--model`, `--agent genie|plain`,
+`--only 3,6,A9`, `--limit`, `--concurrency`, `--rpm` (request starts per minute, default 14 for the free tier), `--pause-ms`); `pnpm eval:readme` refreshes this table.
+
+<!-- eval-results:start -->
+| Model | Agent | Task success | Constraint violations | Clarifying Qs | Tool calls / task | Latency p50 / p95 | Tokens in / out | Cost | Errors |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| google:gemini-3.1-flash-lite | genie | 38/55 (69%) | 6 in 5 tasks | 45 | 6.9 | 42.8 s / 274.9 s | 1948770 / 23961 | $0.5231 | 10 |
+
+- google:gemini-3.1-flash-lite / genie: [2026-12-24T18-36-56-google_gemini-3.1-flash-lite-genie.md](evals/results/2026-12-24T18-36-56-google_gemini-3.1-flash-lite-genie.md)
+<!-- eval-results:end -->
+
 ## Getting a test token
 
 `POST /api/eval/token` creates a fresh user with the profile you send and returns an API token for them.

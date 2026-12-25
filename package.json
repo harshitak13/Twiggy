@@ -6,7 +6,9 @@
     "dev": "pnpm --parallel --filter api --filter web dev",
     "build": "pnpm -r build",
     "test": "pnpm -r test",
-    "typecheck": "pnpm -r typecheck"
+    "typecheck": "pnpm -r typecheck",
+    "eval": "pnpm --filter evals eval",
+    "eval:readme": "pnpm --filter evals eval:readme"
   },
   "engines": {
     "node": ">=24"
