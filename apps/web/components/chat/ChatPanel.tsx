@@ -26,7 +26,11 @@ export function ChatPanel({ messages, notes, busy, error, onSend, onStop }: Prop
   const readAloud = useReadAloud(messages, busy);
 
   // Keep the newest message in view while it streams.
-  useEffect(() => bottom.current?.scrollIntoView({ behavior: "smooth" }), [messages, notes]);
+  // Braces, not an expression body: React calls whatever an effect returns as its cleanup, and
+  // newer browsers make scrollIntoView return a Promise ("h is not a function" in production).
+  useEffect(() => {
+    bottom.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, notes]);
 
   return (
     <section className="flex h-full min-h-0 flex-col">
