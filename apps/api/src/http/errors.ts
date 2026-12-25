@@ -46,6 +46,12 @@ export const errorHandler: ErrorRequestHandler = (error: unknown, _req, res, _ne
     res.status(400).json({ error: "invalid_json", message: "Body is not valid JSON" });
     return;
   }
+  // express.json() rejects bodies over its limit before auth runs, so anyone can send one: it's
+  // the client's mistake (413), not a crash to log (docs/REDTEAM.md).
+  if (typeof error === "object" && error !== null && "type" in error && error.type === "entity.too.large") {
+    res.status(413).json({ error: "payload_too_large", message: "Request body is over 100kb" });
+    return;
+  }
   console.error(error);
   res.status(500).json({ error: "internal", message: "Something went wrong" });
 };

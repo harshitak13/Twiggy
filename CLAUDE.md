@@ -97,6 +97,7 @@ pnpm --filter api db:push    # apply src/db/schema.ts to the DATABASE_URL databa
 pnpm --filter api seed       # upsert data/raw into the db and print the guardrail report
 pnpm --filter api db:setup   # db:push + seed in one go (run by hand against Neon; never on deploy)
 pnpm --filter api mcp:smoke  # MCP end-to-end check; BASE_URL=https://... for the live API (docs/DEPLOY.md)
+pnpm --filter api redteam    # 90 attacks through /mcp, in-process with a fake clock (docs/REDTEAM.md)
 pnpm test                    # vitest in every package that has tests
 pnpm typecheck               # tsc --noEmit everywhere
 ```

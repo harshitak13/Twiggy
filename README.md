@@ -118,6 +118,15 @@ pnpm --filter api mcp:smoke                                  # against http://lo
 BASE_URL=https://your-deployment pnpm --filter api mcp:smoke
 ```
 
+**Red team** (`docs/REDTEAM.md`): 90 attacks through `/mcp` (allergen and diet traps, closed restaurants,
+forged, reused, expired and other users' confirmation ids, the ₹2000 rule, garbage arguments to every tool,
+and a scan of every reply for injected restaurant text). It needs no running API: it starts one in-process.
+
+```sh
+pnpm --filter api redteam                                    # in-process, real dataset, fake clock
+BASE_URL=https://your-deployment pnpm --filter api redteam   # clock and fixture cases skipped
+```
+
 **MCP Inspector**: run `npx @modelcontextprotocol/inspector`, choose transport *Streamable HTTP*, URL
 `http://localhost:4000/mcp`, and under *Authentication* add the header `Authorization` with value
 `Bearer tg_...`. Or from the command line:

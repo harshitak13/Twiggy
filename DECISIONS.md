@@ -456,3 +456,24 @@ One entry per design decision. Newest at the bottom.
   The plain agent measures the hard contract: what our server prevents when the client is careless.
   Costs: the default answer can't play a user with real preferences, intents with no feasible dish
   count as failures until we read them, and each run spends free-tier quota.
+
+## D31: Bad tool arguments are refused by the MCP SDK; only tools that change state are strict (25 Dec 2026)
+
+- **Decision:**
+  - Input schemas stay on the tools, so the SDK validates arguments before our handler runs. A bad argument
+    comes back as `isError: true` with `MCP error -32602: Input validation error: ...` and the zod issues,
+    not as our `{ code, next_step }` JSON, and it isn't logged in `tool_calls`.
+  - Tools that change state (`add_to_cart`, `update_cart_item`, `preview_order`, `place_order`,
+    `cancel_order`) use strict objects and refuse unknown fields. Read-only tools drop them.
+- **Alternatives:**
+  - Register tools without input schemas and parse inside `runTool()`: we'd get our code and a log row,
+    but clients would see an empty `inputSchema`, and LLMs pick arguments from it.
+  - Wrap each schema in `.catch()`: the SDK then advertises a non-object schema as `{}`, the same loss.
+  - Override the SDK's private `validateToolInput`: works until the next SDK release.
+  - Make every tool strict.
+- **Why:** the advertised schema is what keeps most LLM calls right in the first place. The SDK's refusal
+  is what the MCP spec asks for (a tool error the model can read and correct), it names the field and the
+  rule, and nothing runs. Unknown fields matter only where they could look like they took effect:
+  `preview_order { deliver_to }` returning a normal preview could make a client believe the address
+  changed. On a read-only tool they change nothing (the profile still decides; docs/REDTEAM.md checks
+  this), and refusing a stray `diet` there would cost a careless judge's LLM a retry for no safety gain.

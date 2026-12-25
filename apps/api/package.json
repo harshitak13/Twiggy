@@ -12,6 +12,7 @@
     "db:studio": "drizzle-kit studio",
     "seed": "tsx --env-file-if-exists=.env src/db/seed.ts",
     "mcp:smoke": "tsx scripts/mcp-smoke.ts",
+    "redteam": "tsx scripts/redteam.ts",
     "db:setup": "drizzle-kit push && tsx --env-file-if-exists=.env src/db/seed.ts",
     "local": "tsx scripts/local-api.ts"
   },

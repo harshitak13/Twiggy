@@ -192,7 +192,9 @@ export function buildMcpServer(deps: McpDeps & { userId: string }): McpServer {
         "minutes, single use). You MUST show the user this summary (items, total, delivery address, ETA) and get an " +
         "explicit yes before calling place_order. If requires_high_value_ack is true (total above " +
         `₹${HIGH_VALUE_THRESHOLD}) or requires_over_budget_ack is true, the user must also confirm that exact amount.`,
-      inputSchema: z.object({}),
+      // Strict like every tool that changes something: a deliver_to or total sent here is refused,
+      // not silently dropped, so the caller can't believe it took effect (docs/REDTEAM.md).
+      inputSchema: z.strictObject({}),
       outputSchema: PreviewOutput,
       annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
     },

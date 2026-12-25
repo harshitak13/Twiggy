@@ -206,6 +206,26 @@ describe("refusals are structured so any LLM can recover", () => {
     await client.close();
   });
 
+  test("preview_order refuses fields it doesn't take, such as deliver_to (docs/REDTEAM.md)", async () => {
+    const client = await connect(await vegPeanutUser());
+    await call(client, "add_to_cart", { dish_id: "D0001" });
+    const res = await call(client, "preview_order", { deliver_to: "221B Baker Street, London" });
+    expect(res.isError).toBe(true);
+    expect(res.content[0]!.text).toMatch(/^MCP error -32602/);
+    // Without the extra field the same cart previews fine, to the profile's address.
+    expect((await call(client, "preview_order")).structuredContent!.deliver_to).toMatch(/Bengaluru/);
+    await client.close();
+  });
+
+  test("a 10,000-character city is refused by the schema, not echoed back (docs/REDTEAM.md)", async () => {
+    const client = await connect(await vegPeanutUser());
+    const res = await call(client, "search_restaurants", { city: "x".repeat(10_000) });
+    expect(res.isError).toBe(true);
+    expect(res.content[0]!.text).toMatch(/^MCP error -32602/);
+    expect(res.content[0]!.text!.length).toBeLessThan(2_000);
+    await client.close();
+  });
+
   test("another user's order id is not_found", async () => {
     const alice = await connect(await vegPeanutUser());
     await call(alice, "add_to_cart", { dish_id: "D0001" });

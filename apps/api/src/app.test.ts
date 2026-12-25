@@ -23,6 +23,16 @@ test("malformed JSON is a 400, not a 500", async () => {
   expect(await res.json()).toMatchObject({ error: "invalid_json" });
 });
 
+test("a body over 100kb is a 413, not a 500, even without a token (docs/REDTEAM.md)", async () => {
+  const res = await fetch(`${app.baseUrl}/mcp`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ query: "x".repeat(200_000) }),
+  });
+  expect(res.status).toBe(413);
+  expect(await res.json()).toMatchObject({ error: "payload_too_large" });
+});
+
 test("GET /api/cities lists cities with five localities each", async () => {
   const res = await app.call<{ cities: Array<{ name: string; localities: Array<{ id: string }> }> }>("GET", "/api/cities");
   expect(res.body.cities.map((c) => c.name)).toEqual(["Bengaluru", "Pune"]);

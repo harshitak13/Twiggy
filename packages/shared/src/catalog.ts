@@ -26,7 +26,8 @@ export const SearchFilters = z.object({
   spice_min: Spice.optional(),
   spice_max: Spice.optional(),
   open_now: Bool.default(true),
-  city: z.string().trim().min(1).optional(),
+  // Capped like every other string: an unknown city is echoed back in the error message.
+  city: z.string().trim().min(1).max(60).optional(),
   limit: Limit.default(10),
   offset: Int(0, 10_000).default(0),
 });
